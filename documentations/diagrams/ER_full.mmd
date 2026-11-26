@@ -1,0 +1,328 @@
+erDiagram
+  roles ||--o{ role_permissions : relates
+  permissions ||--o{ role_permissions : relates
+  users ||--o{ user_roles : relates
+  roles ||--o{ user_roles : relates
+  users ||--|| user_settings : relates
+  users ||--o{ refresh_tokens : relates
+  seasons ||--o{ championships : relates
+  championships ||--o{ stages : relates
+  tracks ||--o{ stages : relates
+  coaches ||--|| teams : relates
+  users ||--o| drivers : relates
+  teams ||--o{ team_members : relates
+  drivers ||--o{ team_members : relates
+  drivers ||--o{ cars : relates
+  car_classes ||--o{ cars : relates
+  stages ||--o{ applications : relates
+  drivers ||--o{ applications : relates
+  cars ||--o{ applications : relates
+  application_statuses ||--o{ applications : relates
+  stages ||--o{ stage_results : relates
+  applications ||--o{ stage_results : relates
+  stages ||--o{ judge_assignments : relates
+  users ||--o{ judge_assignments : relates
+  stages ||--o{ qualification_scores : relates
+  applications ||--o{ qualification_scores : relates
+  users ||--o{ qualification_scores : relates
+  users ||--o{ import_jobs : relates
+  import_jobs ||--o{ import_rows : relates
+  championships ||--o{ championship_standings : relates
+  drivers ||--o{ championship_standings : relates
+  users {
+    bigserial id PK
+    text login UQ
+    text email UQ
+    text password_hash
+    text full_name
+    text phone
+    boolean is_active
+    timestamp_3 last_login_at
+    integer failed_attempts
+    timestamp_3 locked_until
+    timestamp_3 created_at
+    timestamp_3 updated_at
+    bigint created_by
+    bigint updated_by
+    timestamp_3 archived_at
+    bigint archived_by
+    text archive_reason
+  }
+  roles {
+    bigserial id PK
+    text code UQ
+    text name
+    boolean is_system
+    timestamp_3 created_at
+    timestamp_3 updated_at
+  }
+  permissions {
+    bigserial id PK
+    text code UQ
+    text object
+    text action
+  }
+  role_permissions {
+    bigint role_id PK FK
+    bigint permission_id PK FK
+  }
+  user_roles {
+    bigint user_id PK FK
+    bigint role_id PK FK
+    bigint granted_by
+    timestamp_3 granted_at
+  }
+  user_settings {
+    bigint user_id PK FK
+    text theme
+    text locale
+    text date_format
+    integer page_size
+    jsonb default_filters
+  }
+  refresh_tokens {
+    bigserial id PK
+    bigint user_id FK
+    text token_hash
+    timestamp_3 expires_at
+    timestamp_3 revoked_at
+    text ip
+    text user_agent
+    timestamp_3 created_at
+  }
+  audit_log {
+    bigserial id PK
+    bigint actor_id
+    text action
+    text object_type
+    bigint object_id
+    jsonb before
+    jsonb after
+    text reason
+    text ip
+    text user_agent
+    timestamp_3 created_at
+  }
+  emergency_access_requests {
+    bigserial id PK
+    bigint initiator_id
+    bigint approver_id
+    text reason
+    text status
+    timestamp_3 expires_at
+    timestamp_3 activated_at
+    timestamp_3 created_at
+  }
+  car_classes {
+    bigserial id PK
+    text code UQ
+    text name_ru
+    text name_en
+    integer sort_order
+    boolean is_active
+  }
+  application_statuses {
+    bigserial id PK
+    text code UQ
+    text name_ru
+    text name_en
+    integer sort_order
+    boolean is_active
+  }
+  seasons {
+    bigserial id PK
+    integer year
+    text name
+    date starts_on
+    date ends_on
+    timestamp_3 created_at
+    timestamp_3 updated_at
+  }
+  championships {
+    bigserial id PK
+    bigint season_id FK
+    text name
+    text description
+    jsonb points_table
+    text status
+    timestamp_3 created_at
+    timestamp_3 updated_at
+    timestamp_3 archived_at
+  }
+  tracks {
+    bigserial id PK
+    text name
+    text city
+    text address
+    integer length_m
+    text surface
+    timestamp_3 created_at
+    timestamp_3 updated_at
+    timestamp_3 archived_at
+  }
+  stages {
+    bigserial id PK
+    bigint championship_id UQ* FK
+    bigint track_id FK
+    integer stage_no UQ*
+    text name
+    date event_date
+    timestamp_3 registration_opens_at
+    timestamp_3 registration_closes_at
+    integer participants_limit
+    text status
+    timestamp_3 created_at
+    timestamp_3 updated_at
+    timestamp_3 archived_at
+  }
+  teams {
+    bigserial id PK
+    text name
+    text city
+    integer founded_year
+    bigint coach_id UQ FK
+    timestamp_3 created_at
+    timestamp_3 updated_at
+    timestamp_3 archived_at
+  }
+  coaches {
+    bigserial id PK
+    text full_name
+    text phone
+    text email UQ
+    integer experience_years
+    timestamp_3 created_at
+    timestamp_3 updated_at
+  }
+  drivers {
+    bigserial id PK
+    bigint user_id UQ FK
+    text first_name
+    text last_name
+    date birth_date
+    text license_no UQ
+    text city
+    integer experience_years
+    boolean is_profile_complete
+    timestamp_3 created_at
+    timestamp_3 updated_at
+    timestamp_3 archived_at
+  }
+  team_members {
+    bigint team_id PK FK
+    bigint driver_id PK FK
+    text role
+    timestamp_3 joined_at
+    timestamp_3 left_at
+  }
+  cars {
+    bigserial id PK
+    bigint owner_driver_id FK
+    text make
+    text model
+    integer year
+    text vin UQ
+    bigint car_class_id FK
+    timestamp_3 created_at
+    timestamp_3 updated_at
+    timestamp_3 archived_at
+  }
+  applications {
+    bigserial id PK
+    bigint stage_id UQ* FK
+    bigint driver_id UQ* FK
+    bigint car_id FK
+    integer car_number
+    bigint status_id FK
+    timestamp_3 submitted_at
+    timestamp_3 decided_at
+    bigint decided_by
+    bigint rejection_reason_id
+    text comment
+    timestamp_3 created_at
+    timestamp_3 updated_at
+    timestamp_3 archived_at
+  }
+  stage_results {
+    bigserial id PK
+    bigint stage_id UQ* FK
+    bigint application_id UQ* FK
+    numeric_6_2 qualification_total
+    integer qualification_rank
+    integer final_place
+    numeric_6_2 points_awarded
+    timestamp_3 calculated_at
+    boolean is_final
+  }
+  judge_assignments {
+    bigserial id PK
+    bigint stage_id UQ* FK
+    bigint judge_user_id UQ* FK
+    timestamptz assigned_at
+  }
+  qualification_scores {
+    bigserial id PK
+    bigint stage_id UQ* FK
+    bigint application_id UQ* FK
+    bigint judge_user_id UQ* FK
+    numeric_5_2 score
+    text reason
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  import_jobs {
+    bigserial id PK
+    bigint owner_id FK
+    text status
+    integer total_rows
+    integer processed_rows
+    integer error_count
+    timestamptz created_at
+    timestamptz started_at
+    timestamptz finished_at
+  }
+  import_rows {
+    bigserial id PK
+    bigint import_job_id UQ* FK
+    integer row_number UQ*
+    bigint stage_id
+    bigint driver_id
+    bigint car_id
+    integer car_number
+    text error
+    timestamptz created_at
+  }
+  championship_standings {
+    bigserial id PK
+    bigint championship_id UQ* FK
+    bigint driver_id UQ* FK
+    numeric_8_2 total_points
+    integer stages_counted
+    integer position
+    timestamp_3 updated_at
+  }
+  dba_metrics_history {
+    bigserial id PK
+    text metric
+    numeric_12_4 value
+    text unit
+    timestamp_3 recorded_at
+  }
+  dba_maintenance_jobs {
+    bigserial id PK
+    text job_name
+    text status
+    text message
+    timestamp_3 started_at
+    timestamp_3 finished_at
+  }
+  dba_backups {
+    bigserial id PK
+    text backup_type
+    text file_path
+    bigint size_bytes
+    text checksum
+    text status
+    timestamp_3 verified_at
+    timestamp_3 created_at
+  }

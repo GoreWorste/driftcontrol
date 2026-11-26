@@ -1,0 +1,25 @@
+node_modules/
+dist/
+build/
+.env
+.env.local
+.env.demo
+*.log
+.DS_Store
+coverage/
+backups/
+.local-pg/
+delivery/qa/
+.turbo/
+*.tsbuildinfo
+apps/web/node_modules/.vite/
+
+packages/shared/src/**/*.js
+    pnpm-lock.yaml
+        pnpm-workspace.yaml
+        run-adminer-demo.bat
+        run-demo.bat
+        run-quick.bat
+        run.bat
+        scripts/
+        tests/

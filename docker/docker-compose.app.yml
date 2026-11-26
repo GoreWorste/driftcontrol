@@ -1,0 +1,53 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: driftcontrol
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      POSTGRES_DB: driftcontrol
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U driftcontrol"]
+      interval: 5s
+      retries: 10
+  migrate:
+    build: { context: .., dockerfile: docker/Dockerfile }
+    environment:
+      DATABASE_URL: postgresql://driftcontrol:${DB_PASSWORD}@postgres:5432/driftcontrol?schema=public
+    command: ["node", "scripts/db-run.cjs", "migrate"]
+    depends_on:
+      postgres: { condition: service_healthy }
+  api:
+    build: { context: .., dockerfile: docker/Dockerfile }
+    environment:
+      DATABASE_URL: postgresql://driftcontrol:${DB_PASSWORD}@postgres:5432/driftcontrol?schema=public
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
+      REPORTS_TOKEN: ${REPORTS_TOKEN:?Set REPORTS_TOKEN}
+      REPORTS_URL: http://reports:3002
+      CORS_ORIGIN: http://localhost:5173
+      BACKUP_DIR: /app/backups
+    ports: ["3001:3001"]
+    volumes: ["backups:/app/backups"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  reports:
+    build: { context: .., dockerfile: docker/Dockerfile }
+    command: ["node", "apps/reports/src/server.cjs"]
+    environment:
+      DATABASE_URL: postgresql://driftcontrol:${DB_PASSWORD}@postgres:5432/driftcontrol?schema=public
+      REPORTS_TOKEN: ${REPORTS_TOKEN:?Set REPORTS_TOKEN}
+      REPORTS_HOST: 0.0.0.0
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+  backup-worker:
+    build: { context: .., dockerfile: docker/Dockerfile }
+    command: ["node", "scripts/backup-scheduler.cjs"]
+    environment:
+      DATABASE_URL: postgresql://driftcontrol:${DB_PASSWORD}@postgres:5432/driftcontrol?schema=public
+      BACKUP_DIR: /app/backups
+    volumes: ["backups:/app/backups"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+volumes:
+  pgdata:
+  backups:

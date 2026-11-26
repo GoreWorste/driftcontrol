@@ -1,0 +1,7 @@
+flowchart LR
+  Client[React и Vite] -->|HTTP JSON| Core[Ядро NestJS 3001]
+  Core -->|Prisma| DB[(PostgreSQL)]
+  Core -->|HTTP и служебный токен| Reports[Reports 3002]
+  Reports -->|READ ONLY view| DB
+  Core -->|pg_dump| Backup[Архив custom и SHA256]
+  Backup -->|pg_restore в новую БД| Restore[(Контрольная БД)]

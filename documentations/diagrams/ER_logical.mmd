@@ -1,0 +1,23 @@
+erDiagram
+  seasons ||--o{ championships : 1:M
+  championships ||--o{ stages : 1:M
+  tracks ||--o{ stages : 1:M
+  stages ||--o{ applications : 1:M
+  application_statuses ||--o{ applications : 1:M
+  drivers ||--o{ applications : 1:M
+  cars ||--o{ applications : 1:M
+  drivers ||--o{ cars : 1:M
+  car_classes ||--o{ cars : 1:M
+  stages ||--o{ stage_results : 1:M
+  applications ||--o| stage_results : 1:0..1
+  stages ||--o{ qualification_scores : 1:M
+  applications ||--o{ qualification_scores : 1:M
+  users ||--o{ qualification_scores : 1:M
+  stages ||--o{ judge_assignments : 1:M
+  users ||--o{ judge_assignments : 1:M
+  teams ||--o{ team_members : 1:M
+  drivers ||--o{ team_members : 1:M
+  teams ||--|| coaches : 1:1
+  championships ||--o{ championship_standings : 1:M
+  drivers ||--o{ championship_standings : 1:M
+  users ||--o| drivers : 1:0..1

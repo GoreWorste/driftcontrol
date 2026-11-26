@@ -1,0 +1,39 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: driftcontrol-db
+    environment:
+      POSTGRES_USER: driftcontrol
+      POSTGRES_PASSWORD: driftcontrol
+      POSTGRES_DB: driftcontrol
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ../packages/db/sql:/docker-entrypoint-initdb.d/sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U driftcontrol"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  adminer:
+    image: adminer:6.3.0-standalone
+    container_name: driftcontrol-adminer
+    restart: unless-stopped
+    environment:
+      ADMINER_DEFAULT_SERVER: postgres
+    ports:
+      - "127.0.0.1:${ADMINER_HOST_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    container_name: driftcontrol-redis
+    ports:
+      - "6379:6379"
+
+volumes:
+  pgdata:

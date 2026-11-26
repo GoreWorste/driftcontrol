@@ -1,0 +1,28 @@
+{
+  "name": "driftcontrol",
+  "version": "1.0.0",
+  "private": true,
+  "description": "DriftControl — учёт дрифт-соревнований",
+  "scripts": {
+    "predev": "node scripts/clean-shared-src.js && pnpm --filter @driftcontrol/shared build",
+    "dev": "pnpm --parallel --filter @driftcontrol/api --filter @driftcontrol/web --filter @driftcontrol/reports dev",
+    "demo": "node scripts/start-demo.cjs",
+    "test": "node --test tests/unit.test.cjs",
+    "test:integration": "node tests/integration.cjs",
+    "test:load": "node tests/load.cjs",
+    "backup": "node scripts/db-admin.cjs backup",
+    "dev:api": "pnpm --filter @driftcontrol/api dev",
+    "dev:web": "pnpm --filter @driftcontrol/web dev",
+    "build": "pnpm run -r build",
+    "db:generate": "node scripts/db-run.cjs generate",
+    "db:migrate": "node scripts/db-run.cjs migrate",
+    "db:seed": "node scripts/db-run.cjs seed",
+    "db:setup": "pnpm db:generate && pnpm db:migrate && pnpm db:seed",
+    "docker:up": "docker compose -f docker/docker-compose.yml up -d",
+    "docker:down": "docker compose -f docker/docker-compose.yml down",
+    "adminer:up": "docker compose -f docker/docker-compose.yml up -d postgres adminer"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

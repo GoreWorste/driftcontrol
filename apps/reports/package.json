@@ -1,0 +1,5 @@
+{
+  "name": "@driftcontrol/reports", "version": "1.0.0", "private": true,
+  "scripts": { "dev": "node src/server.cjs", "build": "node --check src/server.cjs", "start": "node src/server.cjs" },
+  "dependencies": { "@prisma/client": "^5.19.1", "dotenv": "^16.4.5" }
+}

@@ -1,0 +1,26 @@
+{
+  "name": "@driftcontrol/db",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "generate": "prisma generate",
+    "migrate": "prisma migrate deploy",
+    "migrate:dev": "prisma migrate dev",
+    "seed": "node ../../scripts/db-run.cjs seed",
+    "studio": "prisma studio",
+    "sql:roles": "prisma db execute --file sql/00_roles_privileges.sql --schema prisma/schema.prisma"
+  },
+  "dependencies": {
+    "@prisma/client": "^5.19.1",
+    "argon2": "^0.41.1",
+    "dotenv": "^16.4.5"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed-coursework.ts"
+  },
+  "devDependencies": {
+    "prisma": "^5.19.1",
+    "tsx": "^4.19.0",
+    "typescript": "^5.5.4"
+  }
+}
