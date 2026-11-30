@@ -16,11 +16,14 @@ delivery/qa/
 apps/web/node_modules/.vite/
 
 packages/shared/src/**/*.js
-    pnpm-lock.yaml
-        pnpm-workspace.yaml
-        run-adminer-demo.bat
-        run-demo.bat
-        run-quick.bat
-        run.bat
-        scripts/
-        tests/
+pnpm-lock.yaml
+pnpm-workspace.yaml
+run-adminer-demo.bat
+run-demo.bat
+run-quick.bat
+run.bat
+scripts/
+tests/
+
+# GitHub Actions — OAuth/Cursor без scope workflow не даёт пушить workflows
+.github/workflows/

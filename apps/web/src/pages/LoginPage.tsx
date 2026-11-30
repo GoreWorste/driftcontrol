@@ -53,9 +53,15 @@ export function LoginPage() {
 
   return (
     <AuthLayout title="Добро пожаловать" subtitle="Войдите в свой аккаунт DriftControl">
-      <Link to="/public" className="mb-4 flex items-center justify-between rounded-xl border border-[var(--border)] px-4 py-3 text-sm hover:border-brand/40 hover:bg-brand/5">
-        <span className="flex items-center gap-2"><Ticket size={16} className="text-brand" /> Календарь, результаты и билеты — без входа</span>
-        <ArrowRight size={16} className="text-brand" />
+      <Link
+        to="/public"
+        className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-xl border border-[var(--border)] px-4 py-3 text-sm hover:border-brand/40 hover:bg-brand/5"
+      >
+        <span className="flex items-start sm:items-center gap-2 min-w-0">
+          <Ticket size={16} className="text-brand shrink-0 mt-0.5 sm:mt-0" />
+          <span>Календарь, результаты и билеты — без входа</span>
+        </span>
+        <ArrowRight size={16} className="text-brand shrink-0 self-end sm:self-auto" />
       </Link>
       <div className="mb-5"><SystemDbStatus /></div>
       <form onSubmit={handleSubmit} className="space-y-5">
@@ -114,7 +120,7 @@ export function LoginPage() {
           <p className="text-xs text-muted">Быстрый вход — демо (password123)</p>
         </div>
 
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {DEMO_USERS.map((u) => (
             <button
               key={u.login}

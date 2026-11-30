@@ -196,10 +196,28 @@ body {
   }
 }
 
-/* ── Auth background ── */
-.auth-bg {
+/* ── Auth background: fixed decor only; page scrolls in normal flow ── */
+.auth-backdrop {
   position: fixed;
   inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: var(--asphalt);
+  overflow: hidden;
+}
+
+.auth-shell {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  overflow-x: clip;
+}
+
+/* Full-screen loader still uses a single blocking backdrop */
+.auth-bg {
+  position: relative;
   background: var(--asphalt);
   overflow: hidden;
 }
