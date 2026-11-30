@@ -22,9 +22,23 @@ interface ApplicationStatus {
   applicationsCount: number;
 }
 
+interface TrackFields {
+  name: string;
+  city: string;
+  address: string | null;
+  lengthM: number | null;
+  surface: string | null;
+}
+
+interface Track extends TrackFields {
+  id: string;
+  stagesCount: number;
+}
+
 interface Dictionaries {
   carClasses: CarClass[];
   applicationStatuses: ApplicationStatus[];
+  tracks: Track[];
 }
 
 function CarClassRow({ item, onSave, saving }: {
@@ -51,6 +65,7 @@ function CarClassRow({ item, onSave, saving }: {
 
 export function DictionariesPage() {
   const client = useQueryClient();
+  const [editingTrack, setEditingTrack] = useState<Track | null>(null);
   const query = useQuery({ queryKey: ['dictionaries'], queryFn: () => api<Dictionaries>('/dictionaries') });
   const refresh = () => client.invalidateQueries({ queryKey: ['dictionaries'] });
   const createClass = useMutation({
@@ -61,6 +76,18 @@ export function DictionariesPage() {
     mutationFn: ({ id, ...input }: { id: string; nameRu?: string; isActive?: boolean }) => api(`/dictionaries/car-classes/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
     onSuccess: refresh,
   });
+  const saveTrack = useMutation({
+    mutationFn: ({ id, input }: { id: string | null; input: TrackFields }) =>
+      api<Track>(id ? `/dictionaries/tracks/${id}` : '/dictionaries/tracks', {
+        method: id ? 'PATCH' : 'POST',
+        body: JSON.stringify(input),
+      }),
+    onSuccess: () => Promise.all([
+      refresh(),
+      client.invalidateQueries({ queryKey: ['stage-references'] }),
+      client.invalidateQueries({ queryKey: ['stages'] }),
+    ]),
+  });
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -69,12 +96,85 @@ export function DictionariesPage() {
     event.currentTarget.reset();
   }
 
+  function submitTrack(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const target = event.currentTarget;
+    const form = new FormData(target);
+    const field = (name: string) => String(form.get(name) ?? '').trim();
+    const length = field('lengthM');
+    saveTrack.mutate({
+      id: editingTrack?.id ?? null,
+      input: {
+        name: field('name'),
+        city: field('city'),
+        address: field('address') || null,
+        lengthM: length ? Number(length) : null,
+        surface: field('surface') || null,
+      },
+    }, {
+      onSuccess: () => {
+        target.reset();
+        setEditingTrack(null);
+      },
+    });
+  }
+
+  function selectTrack(track: Track | null) {
+    saveTrack.reset();
+    setEditingTrack(track);
+  }
+
   if (query.isLoading) return <QueryLoader />;
   if (query.isError || !query.data) return <QueryError message="Не удалось загрузить справочники. Проверьте права доступа и подключение к API." />;
 
+  const trackInputClass = 'w-full rounded-lg border border-[var(--border)] bg-asphalt px-3 py-2';
   return (
     <div className="space-y-6">
-      <PageHeader title="Справочники" subtitle="Управление классами автомобилей и просмотр статусов заявок" />
+      <PageHeader title="Справочники" subtitle="Трассы, классы автомобилей и статусы заявок" />
+      <section className="glass-card p-5">
+        <h2 className="font-display text-lg font-semibold">Трассы</h2>
+        <form key={editingTrack?.id ?? 'new'} onSubmit={submitTrack} className="mt-4">
+          <fieldset disabled={saveTrack.isPending} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <legend className="mb-3 text-sm font-medium">{editingTrack ? `Редактирование · ${editingTrack.name}` : 'Новая трасса'}</legend>
+            <label className="space-y-1 text-sm"><span>Название</span><input className={trackInputClass} name="name" required minLength={2} maxLength={120} defaultValue={editingTrack?.name} /></label>
+            <label className="space-y-1 text-sm"><span>Город</span><input className={trackInputClass} name="city" required minLength={2} maxLength={120} defaultValue={editingTrack?.city} /></label>
+            <label className="space-y-1 text-sm"><span>Адрес</span><input className={trackInputClass} name="address" maxLength={240} defaultValue={editingTrack?.address ?? ''} /></label>
+            <label className="space-y-1 text-sm"><span>Длина, м</span><input className={trackInputClass} name="lengthM" type="number" min={1} max={100000} step={1} defaultValue={editingTrack?.lengthM ?? ''} /></label>
+            <label className="space-y-1 text-sm"><span>Покрытие</span><input className={trackInputClass} name="surface" maxLength={80} defaultValue={editingTrack?.surface ?? ''} /></label>
+            <div className="flex flex-wrap items-end gap-2">
+              <button className="rounded-lg bg-brand px-4 py-2 font-medium text-black disabled:opacity-50" disabled={saveTrack.isPending}>{editingTrack ? 'Сохранить трассу' : 'Добавить трассу'}</button>
+              {editingTrack && <button type="button" className="rounded-lg border border-[var(--border)] px-4 py-2" onClick={() => selectTrack(null)}>Отменить</button>}
+            </div>
+          </fieldset>
+        </form>
+        {saveTrack.isError && <p role="alert" className="mt-3 text-sm text-danger">{saveTrack.error.message}</p>}
+        {saveTrack.isSuccess && <p role="status" className="mt-3 text-sm text-muted">Трасса сохранена.</p>}
+        <div className="mt-5 overflow-x-auto">
+          <table className="w-full min-w-[680px] text-left text-sm">
+            <thead className="text-xs uppercase text-muted"><tr>
+              <th scope="col" className="px-3 py-2">Трасса</th>
+              <th scope="col" className="px-3 py-2">Город и адрес</th>
+              <th scope="col" className="px-3 py-2">Длина</th>
+              <th scope="col" className="px-3 py-2">Покрытие</th>
+              <th scope="col" className="px-3 py-2 text-center">Этапы</th>
+              <th scope="col" className="px-3 py-2">Действия</th>
+            </tr></thead>
+            <tbody>
+              {query.data.tracks.map((track) => (
+                <tr key={track.id} className="border-b border-[var(--border)] last:border-0">
+                  <td className="px-3 py-3 font-medium">{track.name}</td>
+                  <td className="px-3 py-3">{track.city}{track.address ? `, ${track.address}` : ''}</td>
+                  <td className="px-3 py-3">{track.lengthM === null ? '—' : `${track.lengthM} м`}</td>
+                  <td className="px-3 py-3">{track.surface || '—'}</td>
+                  <td className="px-3 py-3 text-center">{track.stagesCount}</td>
+                  <td className="px-3 py-3"><button type="button" className="rounded-lg border border-[var(--border)] px-3 py-2 text-xs disabled:opacity-50" disabled={saveTrack.isPending} onClick={() => selectTrack(track)} aria-label={`Редактировать трассу ${track.name}`}>Редактировать</button></td>
+                </tr>
+              ))}
+              {query.data.tracks.length === 0 && <tr><td colSpan={6} className="px-3 py-3 text-muted">Трасс пока нет.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </section>
       <section className="glass-card p-5">
         <h2 className="font-display text-lg font-semibold">Классы автомобилей</h2>
         <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-[1fr_2fr_auto]">

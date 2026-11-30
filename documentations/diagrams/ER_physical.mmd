@@ -1,56 +1,59 @@
 erDiagram
-  roles ||--o{ role_permissions : relates
-  permissions ||--o{ role_permissions : relates
-  users ||--o{ user_roles : relates
-  roles ||--o{ user_roles : relates
-  users ||--|| user_settings : relates
-  users ||--o{ refresh_tokens : relates
-  seasons ||--o{ championships : relates
-  championships ||--o{ stages : relates
-  tracks ||--o{ stages : relates
-  coaches ||--|| teams : relates
-  users ||--o| drivers : relates
-  teams ||--o{ team_members : relates
-  drivers ||--o{ team_members : relates
-  drivers ||--o{ cars : relates
-  car_classes ||--o{ cars : relates
-  stages ||--o{ applications : relates
-  drivers ||--o{ applications : relates
-  cars ||--o{ applications : relates
-  application_statuses ||--o{ applications : relates
-  stages ||--o{ stage_results : relates
-  applications ||--o{ stage_results : relates
-  stages ||--o{ judge_assignments : relates
-  users ||--o{ judge_assignments : relates
-  stages ||--o{ qualification_scores : relates
-  applications ||--o{ qualification_scores : relates
-  users ||--o{ qualification_scores : relates
-  users ||--o{ import_jobs : relates
-  import_jobs ||--o{ import_rows : relates
-  championships ||--o{ championship_standings : relates
-  drivers ||--o{ championship_standings : relates
+  direction LR
+  %% M:N между teams и drivers раскрывается через team_members.
+  roles ||--o{ role_permissions : "role_id"
+  permissions ||--o{ role_permissions : "permission_id"
+  users ||--o{ user_roles : "user_id"
+  roles ||--o{ user_roles : "role_id"
+  users ||--o| user_settings : "user_id"
+  users ||--o{ refresh_tokens : "user_id"
+  users |o--o{ audit_log : "actor_id"
+  seasons ||--o{ championships : "season_id"
+  championships ||--o{ stages : "championship_id"
+  tracks ||--o{ stages : "track_id"
+  coaches ||--o| teams : "coach_id"
+  users |o--o| drivers : "user_id"
+  teams ||--o{ team_members : "M:N / team_id"
+  drivers ||--o{ team_members : "M:N / driver_id"
+  drivers ||--o{ cars : "owner_driver_id"
+  car_classes ||--o{ cars : "car_class_id"
+  stages ||--o{ applications : "stage_id"
+  drivers ||--o{ applications : "driver_id"
+  cars ||--o{ applications : "car_id"
+  application_statuses ||--o{ applications : "status_id"
+  stages ||--o{ stage_results : "stage_id"
+  applications ||--o{ stage_results : "application_id"
+  stages ||--o{ judge_assignments : "stage_id"
+  users ||--o{ judge_assignments : "judge_user_id"
+  stages ||--o{ qualification_scores : "stage_id"
+  applications ||--o{ qualification_scores : "application_id"
+  users ||--o{ qualification_scores : "judge_user_id"
+  users ||--o{ import_jobs : "owner_id"
+  import_jobs ||--o{ import_rows : "import_job_id"
+  championships ||--o{ championship_standings : "championship_id"
+  drivers ||--o{ championship_standings : "driver_id"
   users {
     bigserial id PK
-    text login UQ
-    text email UQ
+    text login UK
+    text email UK
     text password_hash
     text full_name
-    text phone
+    text phone  "NULL"
     boolean is_active
-    timestamp_3 last_login_at
+    timestamp_3 last_login_at  "NULL"
     integer failed_attempts
-    timestamp_3 locked_until
+    timestamp_3 locked_until  "NULL"
     timestamp_3 created_at
     timestamp_3 updated_at
-    bigint created_by
-    bigint updated_by
-    timestamp_3 archived_at
-    bigint archived_by
-    text archive_reason
+    bigint created_by  "NULL"
+    bigint updated_by  "NULL"
+    timestamp_3 archived_at  "NULL"
+    bigint archived_by  "NULL"
+    text archive_reason  "NULL"
   }
   roles {
     bigserial id PK
-    text code UQ
+    text code UK
     text name
     boolean is_system
     timestamp_3 created_at
@@ -58,22 +61,22 @@ erDiagram
   }
   permissions {
     bigserial id PK
-    text code UQ
+    text code UK
     text object
     text action
   }
   role_permissions {
-    bigint role_id PK FK
-    bigint permission_id PK FK
+    bigint role_id PK, FK
+    bigint permission_id PK, FK
   }
   user_roles {
-    bigint user_id PK FK
-    bigint role_id PK FK
-    bigint granted_by
+    bigint user_id PK, FK
+    bigint role_id PK, FK
+    bigint granted_by  "NULL"
     timestamp_3 granted_at
   }
   user_settings {
-    bigint user_id PK FK
+    bigint user_id PK, FK
     text theme
     text locale
     text date_format
@@ -85,47 +88,47 @@ erDiagram
     bigint user_id FK
     text token_hash
     timestamp_3 expires_at
-    timestamp_3 revoked_at
-    text ip
-    text user_agent
+    timestamp_3 revoked_at  "NULL"
+    text ip  "NULL"
+    text user_agent  "NULL"
     timestamp_3 created_at
   }
   audit_log {
     bigserial id PK
-    bigint actor_id
+    bigint actor_id FK "NULL"
     text action
     text object_type
-    bigint object_id
-    jsonb before
-    jsonb after
-    text reason
-    text ip
-    text user_agent
+    bigint object_id  "NULL"
+    jsonb before  "NULL"
+    jsonb after  "NULL"
+    text reason  "NULL"
+    text ip  "NULL"
+    text user_agent  "NULL"
     timestamp_3 created_at
   }
   emergency_access_requests {
     bigserial id PK
     bigint initiator_id
-    bigint approver_id
+    bigint approver_id  "NULL"
     text reason
     text status
-    timestamp_3 expires_at
-    timestamp_3 activated_at
+    timestamp_3 expires_at  "NULL"
+    timestamp_3 activated_at  "NULL"
     timestamp_3 created_at
   }
   car_classes {
     bigserial id PK
-    text code UQ
+    text code UK
     text name_ru
-    text name_en
+    text name_en  "NULL"
     integer sort_order
     boolean is_active
   }
   application_statuses {
     bigserial id PK
-    text code UQ
+    text code UK
     text name_ru
-    text name_en
+    text name_en  "NULL"
     integer sort_order
     boolean is_active
   }
@@ -142,29 +145,29 @@ erDiagram
     bigserial id PK
     bigint season_id FK
     text name
-    text description
+    text description  "NULL"
     jsonb points_table
     text status
     timestamp_3 created_at
     timestamp_3 updated_at
-    timestamp_3 archived_at
+    timestamp_3 archived_at  "NULL"
   }
   tracks {
     bigserial id PK
     text name
     text city
-    text address
-    integer length_m
-    text surface
+    text address  "NULL"
+    integer length_m  "NULL"
+    text surface  "NULL"
     timestamp_3 created_at
     timestamp_3 updated_at
-    timestamp_3 archived_at
+    timestamp_3 archived_at  "NULL"
   }
   stages {
     bigserial id PK
-    bigint championship_id UQ* FK
+    bigint championship_id FK "part of compound UNIQUE"
     bigint track_id FK
-    integer stage_no UQ*
+    integer stage_no  "part of compound UNIQUE"
     text name
     date event_date
     timestamp_3 registration_opens_at
@@ -173,47 +176,47 @@ erDiagram
     text status
     timestamp_3 created_at
     timestamp_3 updated_at
-    timestamp_3 archived_at
+    timestamp_3 archived_at  "NULL"
   }
   teams {
     bigserial id PK
     text name
-    text city
-    integer founded_year
-    bigint coach_id UQ FK
+    text city  "NULL"
+    integer founded_year  "NULL"
+    bigint coach_id UK, FK
     timestamp_3 created_at
     timestamp_3 updated_at
-    timestamp_3 archived_at
+    timestamp_3 archived_at  "NULL"
   }
   coaches {
     bigserial id PK
     text full_name
-    text phone
-    text email UQ
-    integer experience_years
+    text phone  "NULL"
+    text email UK "NULL"
+    integer experience_years  "NULL"
     timestamp_3 created_at
     timestamp_3 updated_at
   }
   drivers {
     bigserial id PK
-    bigint user_id UQ FK
+    bigint user_id UK, FK "NULL"
     text first_name
     text last_name
-    date birth_date
-    text license_no UQ
-    text city
-    integer experience_years
+    date birth_date  "NULL"
+    text license_no UK "NULL"
+    text city  "NULL"
+    integer experience_years  "NULL"
     boolean is_profile_complete
     timestamp_3 created_at
     timestamp_3 updated_at
-    timestamp_3 archived_at
+    timestamp_3 archived_at  "NULL"
   }
   team_members {
-    bigint team_id PK FK
-    bigint driver_id PK FK
+    bigint team_id PK, FK
+    bigint driver_id PK, FK
     text role
     timestamp_3 joined_at
-    timestamp_3 left_at
+    timestamp_3 left_at  "NULL"
   }
   cars {
     bigserial id PK
@@ -221,52 +224,52 @@ erDiagram
     text make
     text model
     integer year
-    text vin UQ
+    text vin UK "NULL"
     bigint car_class_id FK
     timestamp_3 created_at
     timestamp_3 updated_at
-    timestamp_3 archived_at
+    timestamp_3 archived_at  "NULL"
   }
   applications {
     bigserial id PK
-    bigint stage_id UQ* FK
-    bigint driver_id UQ* FK
+    bigint stage_id FK "part of compound UNIQUE"
+    bigint driver_id FK "part of compound UNIQUE"
     bigint car_id FK
     integer car_number
     bigint status_id FK
-    timestamp_3 submitted_at
-    timestamp_3 decided_at
-    bigint decided_by
-    bigint rejection_reason_id
-    text comment
+    timestamp_3 submitted_at  "NULL"
+    timestamp_3 decided_at  "NULL"
+    bigint decided_by  "NULL"
+    bigint rejection_reason_id  "NULL"
+    text comment  "NULL"
     timestamp_3 created_at
     timestamp_3 updated_at
-    timestamp_3 archived_at
+    timestamp_3 archived_at  "NULL"
   }
   stage_results {
     bigserial id PK
-    bigint stage_id UQ* FK
-    bigint application_id UQ* FK
-    numeric_6_2 qualification_total
-    integer qualification_rank
-    integer final_place
-    numeric_6_2 points_awarded
-    timestamp_3 calculated_at
+    bigint stage_id FK "part of compound UNIQUE"
+    bigint application_id FK "part of compound UNIQUE"
+    numeric_6_2 qualification_total  "NULL"
+    integer qualification_rank  "NULL"
+    integer final_place  "NULL"
+    numeric_6_2 points_awarded  "NULL"
+    timestamp_3 calculated_at  "NULL"
     boolean is_final
   }
   judge_assignments {
     bigserial id PK
-    bigint stage_id UQ* FK
-    bigint judge_user_id UQ* FK
+    bigint stage_id FK "part of compound UNIQUE"
+    bigint judge_user_id FK "part of compound UNIQUE"
     timestamptz assigned_at
   }
   qualification_scores {
     bigserial id PK
-    bigint stage_id UQ* FK
-    bigint application_id UQ* FK
-    bigint judge_user_id UQ* FK
+    bigint stage_id FK "part of compound UNIQUE"
+    bigint application_id FK "part of compound UNIQUE"
+    bigint judge_user_id FK "part of compound UNIQUE"
     numeric_5_2 score
-    text reason
+    text reason  "NULL"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -278,51 +281,51 @@ erDiagram
     integer processed_rows
     integer error_count
     timestamptz created_at
-    timestamptz started_at
-    timestamptz finished_at
+    timestamptz started_at  "NULL"
+    timestamptz finished_at  "NULL"
   }
   import_rows {
     bigserial id PK
-    bigint import_job_id UQ* FK
-    integer row_number UQ*
-    bigint stage_id
-    bigint driver_id
-    bigint car_id
-    integer car_number
-    text error
+    bigint import_job_id FK "part of compound UNIQUE"
+    integer row_number  "part of compound UNIQUE"
+    bigint stage_id  "NULL"
+    bigint driver_id  "NULL"
+    bigint car_id  "NULL"
+    integer car_number  "NULL"
+    text error  "NULL"
     timestamptz created_at
   }
   championship_standings {
     bigserial id PK
-    bigint championship_id UQ* FK
-    bigint driver_id UQ* FK
+    bigint championship_id FK "part of compound UNIQUE"
+    bigint driver_id FK "part of compound UNIQUE"
     numeric_8_2 total_points
     integer stages_counted
-    integer position
+    integer position  "NULL"
     timestamp_3 updated_at
   }
   dba_metrics_history {
     bigserial id PK
     text metric
     numeric_12_4 value
-    text unit
+    text unit  "NULL"
     timestamp_3 recorded_at
   }
   dba_maintenance_jobs {
     bigserial id PK
     text job_name
     text status
-    text message
+    text message  "NULL"
     timestamp_3 started_at
-    timestamp_3 finished_at
+    timestamp_3 finished_at  "NULL"
   }
   dba_backups {
     bigserial id PK
     text backup_type
     text file_path
     bigint size_bytes
-    text checksum
+    text checksum  "NULL"
     text status
-    timestamp_3 verified_at
+    timestamp_3 verified_at  "NULL"
     timestamp_3 created_at
   }

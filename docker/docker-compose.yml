@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: postgres:17-alpine
     container_name: driftcontrol-db
     environment:
       POSTGRES_USER: driftcontrol
@@ -9,7 +9,7 @@ services:
     ports:
       - "127.0.0.1:5434:5432"
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - pgdata17:/var/lib/postgresql/data
       - ../packages/db/sql:/docker-entrypoint-initdb.d/sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U driftcontrol"]
@@ -36,4 +36,4 @@ services:
       - "6379:6379"
 
 volumes:
-  pgdata:
+  pgdata17:

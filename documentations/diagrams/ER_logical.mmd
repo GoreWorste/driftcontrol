@@ -1,23 +1,25 @@
 erDiagram
-  seasons ||--o{ championships : 1:M
-  championships ||--o{ stages : 1:M
-  tracks ||--o{ stages : 1:M
-  stages ||--o{ applications : 1:M
-  application_statuses ||--o{ applications : 1:M
-  drivers ||--o{ applications : 1:M
-  cars ||--o{ applications : 1:M
-  drivers ||--o{ cars : 1:M
-  car_classes ||--o{ cars : 1:M
-  stages ||--o{ stage_results : 1:M
-  applications ||--o| stage_results : 1:0..1
-  stages ||--o{ qualification_scores : 1:M
-  applications ||--o{ qualification_scores : 1:M
-  users ||--o{ qualification_scores : 1:M
-  stages ||--o{ judge_assignments : 1:M
-  users ||--o{ judge_assignments : 1:M
-  teams ||--o{ team_members : 1:M
-  drivers ||--o{ team_members : 1:M
-  teams ||--|| coaches : 1:1
-  championships ||--o{ championship_standings : 1:M
-  drivers ||--o{ championship_standings : 1:M
-  users ||--o| drivers : 1:0..1
+  direction LR
+  %% M:N между teams и drivers раскрывается через team_members.
+  seasons ||--o{ championships : "season_id"
+  championships ||--o{ stages : "championship_id"
+  tracks ||--o{ stages : "track_id"
+  coaches ||--o| teams : "coach_id"
+  users |o--o| drivers : "user_id"
+  teams ||--o{ team_members : "M:N / team_id"
+  drivers ||--o{ team_members : "M:N / driver_id"
+  drivers ||--o{ cars : "owner_driver_id"
+  car_classes ||--o{ cars : "car_class_id"
+  stages ||--o{ applications : "stage_id"
+  drivers ||--o{ applications : "driver_id"
+  cars ||--o{ applications : "car_id"
+  application_statuses ||--o{ applications : "status_id"
+  stages ||--o{ stage_results : "stage_id"
+  applications ||--o| stage_results : "application_id"
+  stages ||--o{ judge_assignments : "stage_id"
+  users ||--o{ judge_assignments : "judge_user_id"
+  stages ||--o{ qualification_scores : "stage_id"
+  applications ||--o{ qualification_scores : "application_id"
+  users ||--o{ qualification_scores : "judge_user_id"
+  championships ||--o{ championship_standings : "championship_id"
+  drivers ||--o{ championship_standings : "driver_id"

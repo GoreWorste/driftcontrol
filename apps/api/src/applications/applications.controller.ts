@@ -1,4 +1,4 @@
-import { BadRequestException, Controller, Get, Post, Patch, Delete, Param, Req, Query, UseGuards } from '@nestjs/common';
+import { BadRequestException, Controller, ForbiddenException, Get, Post, Patch, Delete, Param, Req, Query, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { idValue, pageValue } from '../common/input';
@@ -6,6 +6,7 @@ import { ApplicationsService } from './applications.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
+import { applicationReadPermissions } from '../common/business-scope';
 
 @Controller('applications')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -13,7 +14,7 @@ export class ApplicationsController {
   constructor(private service: ApplicationsService) {}
 
   @Get()
-  @RequirePermission('application.read')
+  @RequirePermission(...applicationReadPermissions)
   findAll(
     @CurrentUser('sub') userId: string,
     @CurrentUser('roles') roles: string[],
@@ -39,7 +40,7 @@ export class ApplicationsController {
   }
 
   @Patch(':id')
-  @RequirePermission('application.create')
+  @RequirePermission('application.update_own')
   update(@Param('id') id: string, @CurrentUser('sub') userId: string, @Req() req: Request) {
     const { comment } = req.body ?? {};
     if (typeof comment !== 'string' || comment.length > 1000) throw new BadRequestException('Комментарий — до 1000 символов');
@@ -47,17 +48,21 @@ export class ApplicationsController {
   }
 
   @Delete(':id')
-  @RequirePermission('application.create')
+  @RequirePermission('application.withdraw_own')
   archive(@Param('id') id: string, @CurrentUser('sub') userId: string) {
     return this.service.archive(idValue(id), BigInt(userId));
   }
 
   @Patch(':id/status')
   @RequirePermission('application.approve', 'application.reject')
-  changeStatus(@Param('id') id: string, @CurrentUser('sub') userId: string, @Req() req: Request) {
+  changeStatus(@Param('id') id: string, @CurrentUser('sub') userId: string, @CurrentUser('permissions') permissions: string[], @Req() req: Request) {
     const { status, reason } = req.body ?? {};
     if (!['IN_REVIEW', 'APPROVED', 'REJECTED', 'NEEDS_CORRECTION'].includes(status) || (reason !== undefined && (typeof reason !== 'string' || reason.length > 1000))) throw new BadRequestException('Некорректный статус или причина');
-    if (['REJECTED', 'NEEDS_CORRECTION'].includes(status) && !reason?.trim()) throw new BadRequestException('Укажите причину');
+    const isRejection = ['REJECTED', 'NEEDS_CORRECTION'].includes(status);
+    if (!permissions.includes(isRejection ? 'application.reject' : 'application.approve')) {
+      throw new ForbiddenException('Недостаточно прав для обработки заявки');
+    }
+    if (isRejection && !reason?.trim()) throw new BadRequestException('Укажите причину');
     return this.service.changeStatus(idValue(id), BigInt(userId), status, reason);
   }
 }

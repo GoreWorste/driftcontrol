@@ -1,0 +1,103 @@
+{
+  "date": "2026-11-30T13:23:28.402Z",
+  "endpoints": [
+    "GET /public",
+    "GET /stages",
+    "GET /applications",
+    "GET /me/applications",
+    "GET /judging/assignments",
+    "GET /dictionaries",
+    "GET /audit",
+    "GET /dba/health",
+    "GET /dba/privileges",
+    "POST /dba/backups",
+    "POST /stages",
+    "POST /dictionaries/tracks"
+  ],
+  "matrix": {
+    "Гость": {
+      "GET /public": 200,
+      "GET /stages": 401,
+      "GET /applications": 401,
+      "GET /me/applications": 401,
+      "GET /judging/assignments": 401,
+      "GET /dictionaries": 401,
+      "GET /audit": 401,
+      "GET /dba/health": 401,
+      "GET /dba/privileges": 401,
+      "POST /dba/backups": 401,
+      "POST /stages": 401,
+      "POST /dictionaries/tracks": 401
+    },
+    "Пилот": {
+      "GET /public": 200,
+      "GET /stages": 200,
+      "GET /applications": 200,
+      "GET /me/applications": 200,
+      "GET /judging/assignments": 403,
+      "GET /dictionaries": 403,
+      "GET /audit": 403,
+      "GET /dba/health": 403,
+      "GET /dba/privileges": 403,
+      "POST /dba/backups": 403,
+      "POST /stages": 403,
+      "POST /dictionaries/tracks": 403
+    },
+    "Судья": {
+      "GET /public": 200,
+      "GET /stages": 200,
+      "GET /applications": 200,
+      "GET /me/applications": 200,
+      "GET /judging/assignments": 200,
+      "GET /dictionaries": 403,
+      "GET /audit": 403,
+      "GET /dba/health": 403,
+      "GET /dba/privileges": 403,
+      "POST /dba/backups": 403,
+      "POST /stages": 403,
+      "POST /dictionaries/tracks": 403
+    },
+    "Организатор": {
+      "GET /public": 200,
+      "GET /stages": 200,
+      "GET /applications": 200,
+      "GET /me/applications": 200,
+      "GET /judging/assignments": 403,
+      "GET /dictionaries": 403,
+      "GET /audit": 403,
+      "GET /dba/health": 403,
+      "GET /dba/privileges": 403,
+      "POST /dba/backups": 403,
+      "POST /stages": 400,
+      "POST /dictionaries/tracks": 403
+    },
+    "Главный организатор": {
+      "GET /public": 200,
+      "GET /stages": 200,
+      "GET /applications": 200,
+      "GET /me/applications": 200,
+      "GET /judging/assignments": 403,
+      "GET /dictionaries": 200,
+      "GET /audit": 200,
+      "GET /dba/health": 403,
+      "GET /dba/privileges": 403,
+      "POST /dba/backups": 403,
+      "POST /stages": 403,
+      "POST /dictionaries/tracks": 400
+    },
+    "Администратор БД": {
+      "GET /public": 200,
+      "GET /stages": 403,
+      "GET /applications": 403,
+      "GET /me/applications": 403,
+      "GET /judging/assignments": 403,
+      "GET /dictionaries": 403,
+      "GET /audit": 403,
+      "GET /dba/health": 200,
+      "GET /dba/privileges": 200,
+      "POST /dba/backups": 201,
+      "POST /stages": 403,
+      "POST /dictionaries/tracks": 403
+    }
+  }
+}

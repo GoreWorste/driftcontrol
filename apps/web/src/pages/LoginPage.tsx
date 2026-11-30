@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { User, Lock, ArrowRight, Sparkles } from 'lucide-react';
+import { User, Lock, ArrowRight, Sparkles, Ticket } from 'lucide-react';
 import { useAuth } from '../shared/auth/AuthContext';
 import { AuthLayout } from '../shared/auth/AuthLayout';
 import { Button } from '../shared/ui/Button';
@@ -11,13 +11,16 @@ const DEMO_USERS = [
   { login: 'dba', role: 'Администратор БД', color: 'from-purple-500/20 to-purple-500/5' },
   { login: 'chief', role: 'Главный организатор', color: 'from-brand/20 to-brand/5' },
   { login: 'organizer', role: 'Организатор', color: 'from-blue-500/20 to-blue-500/5' },
+  { login: 'judge', role: 'Судья', color: 'from-amber-500/20 to-amber-500/5' },
   { login: 'driver1', role: 'Пилот', color: 'from-green-500/20 to-green-500/5' },
+  { login: 'guest', role: 'Гость — зритель', color: 'from-slate-500/20 to-slate-500/5' },
 ];
+const showDemoAccounts = import.meta.env.DEV && ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
 
 export function LoginPage() {
   const { login } = useAuth();
   const [loginStr, setLoginStr] = useState('');
-  const [password, setPassword] = useState('password123');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -35,7 +38,7 @@ export function LoginPage() {
   };
 
   const quickLogin = async (demoLogin: string) => {
-    setLoginStr(demoLogin);
+        setLoginStr(demoLogin);
     setPassword('password123');
     setError('');
     setLoading(true);
@@ -50,6 +53,10 @@ export function LoginPage() {
 
   return (
     <AuthLayout title="Добро пожаловать" subtitle="Войдите в свой аккаунт DriftControl">
+      <Link to="/public" className="mb-4 flex items-center justify-between rounded-xl border border-[var(--border)] px-4 py-3 text-sm hover:border-brand/40 hover:bg-brand/5">
+        <span className="flex items-center gap-2"><Ticket size={16} className="text-brand" /> Календарь, результаты и билеты — без входа</span>
+        <ArrowRight size={16} className="text-brand" />
+      </Link>
       <div className="mb-5"><SystemDbStatus /></div>
       <form onSubmit={handleSubmit} className="space-y-5">
         {error && (
@@ -102,7 +109,7 @@ export function LoginPage() {
           </Link>
         </p>
 
-        <div className="flex items-center gap-2 mb-3">
+        {showDemoAccounts && <><div className="flex items-center gap-2 mb-3">
           <Sparkles size={14} className="text-brand" />
           <p className="text-xs text-muted">Быстрый вход — демо (password123)</p>
         </div>
@@ -120,7 +127,7 @@ export function LoginPage() {
               <span className="block text-xs text-muted mt-0.5">{u.role}</span>
             </button>
           ))}
-        </div>
+        </div></>}
       </div>
     </AuthLayout>
   );

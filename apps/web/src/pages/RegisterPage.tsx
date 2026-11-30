@@ -15,6 +15,7 @@ export function RegisterPage() {
     phone: '',
     password: '',
     confirmPassword: '',
+    accountType: 'DRIVER' as 'DRIVER' | 'SPECTATOR',
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -42,6 +43,7 @@ export function RegisterPage() {
         fullName: form.fullName,
         phone: form.phone || undefined,
         password: form.password,
+        accountType: form.accountType,
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Ошибка регистрации');
@@ -52,8 +54,8 @@ export function RegisterPage() {
 
   return (
     <AuthLayout
-      title="Регистрация пилота"
-      subtitle="Создайте аккаунт для участия в соревнованиях"
+      title="Регистрация"
+      subtitle="Аккаунт пилота для заявок или зрителя для покупки билетов"
     >
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
@@ -61,6 +63,12 @@ export function RegisterPage() {
             {error}
           </div>
         )}
+
+        <div className="grid grid-cols-2 gap-2">
+          {([['DRIVER', 'Пилот'], ['SPECTATOR', 'Зритель']] as const).map(([value, label]) =>
+            <button key={value} type="button" onClick={() => update('accountType', value)}
+              className={`rounded-xl border px-3 py-2.5 text-sm ${form.accountType === value ? 'border-brand bg-brand/10 text-brand' : 'border-[var(--border)] text-muted'}`}>{label}</button>)}
+        </div>
 
         <Input
           label="ФИО"

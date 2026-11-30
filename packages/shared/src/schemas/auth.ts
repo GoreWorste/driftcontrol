@@ -11,6 +11,7 @@ export const registerSchema = z.object({
   password: z.string().min(8, 'Пароль — минимум 8 символов'),
   fullName: z.string().min(2, 'Укажите ФИО'),
   phone: z.string().optional(),
+  accountType: z.enum(['DRIVER', 'SPECTATOR']).default('DRIVER'),
 });
 
 export type LoginDto = z.infer<typeof loginSchema>;

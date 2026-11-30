@@ -1,69 +1,52 @@
--- DriftControl: роли и привилегии PostgreSQL
--- Суперпользователя «Администратор системы» нет — разделение на бизнес и инфраструктуру
+-- Run once per database cluster using its bootstrap administrator.
+-- Capability roles cannot authenticate. Provision distinct LOGINs externally.
+BEGIN;
 
--- Групповые роли (NOLOGIN) — носители привилегий
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dc_app_rw') THEN
-    CREATE ROLE dc_app_rw NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dc_app_ro') THEN
-    CREATE ROLE dc_app_ro NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dc_reports') THEN
-    CREATE ROLE dc_reports NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dc_migrator') THEN
-    CREATE ROLE dc_migrator NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dc_backup') THEN
-    CREATE ROLE dc_backup NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dc_auditor') THEN
-    CREATE ROLE dc_auditor NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dc_monitor') THEN
-    CREATE ROLE dc_monitor NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dc_dba') THEN
-    CREATE ROLE dc_dba NOLOGIN;
-  END IF;
-  IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'dc_breakglass') THEN
-    CREATE ROLE dc_breakglass NOLOGIN;
-  END IF;
-END $$;
+DO $roles$
+DECLARE
+  capability text;
+  inherited record;
+  capabilities text[] := ARRAY[
+    'dc_app_rw', 'dc_app_ro', 'dc_analyst_ro', 'dc_reports', 'dc_migrator',
+    'dc_dba', 'dc_backup', 'dc_auditor', 'dc_monitor', 'dc_breakglass'
+  ];
+BEGIN
+  FOREACH capability IN ARRAY capabilities LOOP
+    IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = capability) THEN
+      EXECUTE format('CREATE ROLE %I NOLOGIN', capability);
+    END IF;
+    EXECUTE format(
+      'ALTER ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT',
+      capability
+    );
+  END LOOP;
 
--- Схемы (для полной реализации; Prisma использует public)
-CREATE SCHEMA IF NOT EXISTS app;
-CREATE SCHEMA IF NOT EXISTS ref;
-CREATE SCHEMA IF NOT EXISTS audit;
-CREATE SCHEMA IF NOT EXISTS report;
-CREATE SCHEMA IF NOT EXISTS staging;
-CREATE SCHEMA IF NOT EXISTS archive;
-CREATE SCHEMA IF NOT EXISTS dba;
+  -- Remove privileges inherited by old capability roles, including pg_monitor.
+  -- In particular, pg_read_all_stats can expose other sessions' query text.
+  FOR inherited IN
+    SELECT DISTINCT parent.rolname AS parent, member.rolname AS member
+      FROM pg_auth_members AS membership
+      JOIN pg_roles AS parent ON parent.oid = membership.roleid
+      JOIN pg_roles AS member ON member.oid = membership.member
+     WHERE member.rolname = ANY (capabilities)
+       AND NOT (member.rolname = 'dc_reports' AND parent.rolname = 'dc_analyst_ro')
+  LOOP
+    EXECUTE format('REVOKE %I FROM %I', inherited.parent, inherited.member);
+  END LOOP;
+END
+$roles$;
 
--- Отзываем лишние права у PUBLIC
-REVOKE ALL ON DATABASE driftcontrol FROM PUBLIC;
-REVOKE ALL ON SCHEMA public FROM PUBLIC;
+-- Compatibility for earlier installations. It carries the same aggregate view
+-- access as the analyst and is never bound to a new LOGIN.
+GRANT dc_analyst_ro TO dc_reports;
+REVOKE ADMIN OPTION FOR dc_analyst_ro FROM dc_reports;
 
--- АБД: мониторинг и служебные схемы, но НЕ бизнес-данные
-GRANT USAGE ON SCHEMA dba, audit TO dc_dba;
-GRANT pg_monitor TO dc_dba;
+COMMENT ON ROLE dc_app_rw IS 'Бизнес-операции серверного API, без DDL и изменения аудита';
+COMMENT ON ROLE dc_analyst_ro IS 'Чтение агрегированного отчёта без доступа к строкам исходных таблиц';
+COMMENT ON ROLE dc_reports IS 'Совместимость со старым названием отчётной роли dc_analyst_ro';
+COMMENT ON ROLE dc_dba IS 'Инфраструктурные операции и технические данные без доступа к бизнес-строкам';
+COMMENT ON ROLE dc_migrator IS 'Доверенный владелец схем и объектов проекта, учётная запись выделена для миграций';
+COMMENT ON ROLE dc_backup IS 'Чтение данных для логического дампа, отдельная служебная учётная запись';
+COMMENT ON ROLE dc_breakglass IS 'Резервная роль без штатных прав и членств, аварийные заявки обрабатываются отдельно';
 
--- Ключевое ограничение: dc_dba НЕ получает SELECT на бизнес-таблицы
--- (в production таблицы будут в схеме app, здесь — public через Prisma)
-
--- Функции маскирования ПДн
-CREATE OR REPLACE FUNCTION dba.mask_phone(phone TEXT) RETURNS TEXT AS $$
-  SELECT CASE WHEN phone IS NULL THEN NULL
-    ELSE regexp_replace(phone, '(\+7)(\d{3})(\d{3})(\d{2})(\d{2})', '\1***\5\4', 'g')
-  END;
-$$ LANGUAGE SQL IMMUTABLE;
-
-CREATE OR REPLACE FUNCTION dba.mask_email(email TEXT) RETURNS TEXT AS $$
-  SELECT CASE WHEN email IS NULL THEN NULL
-    ELSE left(split_part(email, '@', 1), 1) || '***@' || split_part(email, '@', 2)
-  END;
-$$ LANGUAGE SQL IMMUTABLE;
-
-COMMENT ON ROLE dc_dba IS 'Администратор БД — инфраструктура, без доступа к бизнес-строкам';
-COMMENT ON ROLE dc_breakglass IS 'Аварийный доступ — NOLOGIN по умолчанию, активация через break-glass';
+COMMIT;

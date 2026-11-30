@@ -6,6 +6,9 @@ import { PageHeader } from '../shared/ui/PageHeader';
 import { Badge } from '../shared/ui/Badge';
 import { useAuth } from '../shared/auth/AuthContext';
 import { Button } from '../shared/ui/Button';
+import { STATUS_LABELS } from '../shared/charts/chartTheme';
+
+const actionClass = 'whitespace-nowrap rounded-lg border border-[var(--border)] px-3 py-1.5 text-xs hover:bg-brand/10 hover:border-brand/30 disabled:opacity-40';
 
 const STATUSES = ['', 'SUBMITTED', 'IN_REVIEW', 'APPROVED', 'REJECTED', 'DRAFT'];
 
@@ -32,8 +35,8 @@ export function ApplicationsPage() {
   return (
     <div className="space-y-6">
       <PageHeader title="Реестр заявок" subtitle={`Всего: ${data?.total ?? '...'}`} action={hasPermission('import.manage') ? <Link to="/imports/applications"><Button>Импорт CSV</Button></Link> : undefined} />
-      {hasPermission('application.approve') && <label className="block">Причина решения<input className="block bg-surface border rounded p-2 w-full" maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Обязательна при отклонении"/></label>}
-      {hasRole('DRIVER') && <label className="block">Комментарий к своей заявке<input className="block bg-surface border rounded p-2 w-full" maxLength={1000} value={comment} onChange={e=>setComment(e.target.value)}/></label>}
+      {hasPermission('application.approve') && <label className="block">Причина решения<input className="input-field mt-1" maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} placeholder="Обязательна при отклонении"/></label>}
+      {hasRole('DRIVER') && <label className="block">Комментарий к своей заявке<input className="input-field mt-1" maxLength={1000} value={comment} onChange={e=>setComment(e.target.value)}/></label>}
       {(change.isError || edit.isError) && <p role="alert" className="text-red-400">{change.error?.message || edit.error?.message}</p>}
 
       <div className="flex flex-wrap gap-2 animate-fade-in-up">
@@ -47,7 +50,7 @@ export function ApplicationsPage() {
                 : 'glass hover:border-brand/30 hover:scale-105'
             }`}
           >
-            {s || 'Все'}
+            {s ? STATUS_LABELS[s] : 'Все'}
           </button>
         ))}
       </div>
@@ -80,10 +83,10 @@ export function ApplicationsPage() {
                     <td className="p-4 hidden sm:table-cell text-muted tabular-nums">
                       {a.submittedAt ? new Date(a.submittedAt).toLocaleDateString('ru-RU') : '—'}
                     </td>
-                    <td className="p-4 space-x-2">
-                      {hasPermission('application.approve') && ['SUBMITTED','IN_REVIEW','NEEDS_CORRECTION'].includes(a.status) && <><button disabled={change.isPending} onClick={()=>change.mutate({id:a.id,status:'APPROVED'})}>Одобрить</button><button disabled={change.isPending || !reason.trim()} onClick={()=>change.mutate({id:a.id,status:'REJECTED'})}>Отклонить</button></>}
-                      {hasRole('DRIVER') && ['DRAFT','SUBMITTED','NEEDS_CORRECTION'].includes(a.status) && <><button disabled={edit.isPending} onClick={()=>edit.mutate({id:a.id})}>Сохранить комментарий</button><button disabled={edit.isPending} onClick={()=>{if(window.confirm('Отозвать заявку?'))edit.mutate({id:a.id,archive:true});}}>Отозвать</button></>}
-                    </td>
+                    <td className="p-4"><div className="flex flex-wrap gap-2">
+                      {hasPermission('application.approve') && ['SUBMITTED','IN_REVIEW','NEEDS_CORRECTION'].includes(a.status) && <><button className={actionClass} disabled={change.isPending} onClick={()=>change.mutate({id:a.id,status:'APPROVED'})}>Одобрить</button><button className={actionClass} disabled={change.isPending || !reason.trim()} onClick={()=>change.mutate({id:a.id,status:'REJECTED'})}>Отклонить</button></>}
+                      {hasRole('DRIVER') && ['DRAFT','SUBMITTED','NEEDS_CORRECTION'].includes(a.status) && <><button className={actionClass} disabled={edit.isPending} onClick={()=>edit.mutate({id:a.id})}>Сохранить комментарий</button><button className={actionClass} disabled={edit.isPending} onClick={()=>{if(window.confirm('Отозвать заявку?'))edit.mutate({id:a.id,archive:true});}}>Отозвать</button></>}
+                    </div></td>
                   </tr>
                 ))}
               </tbody>

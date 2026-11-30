@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: ${DC_POSTGRES_IMAGE:-postgres:17-alpine}
     environment:
       POSTGRES_USER: driftcontrol
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
@@ -13,14 +13,22 @@ services:
   migrate:
     build: { context: .., dockerfile: docker/Dockerfile }
     environment:
-      DATABASE_URL: postgresql://driftcontrol:${DB_PASSWORD}@postgres:5432/driftcontrol?schema=public
+      BOOTSTRAP_DATABASE_URL: ${BOOTSTRAP_DATABASE_URL:?Set BOOTSTRAP_DATABASE_URL}
+      MIGRATION_DATABASE_URL: ${MIGRATION_DATABASE_URL:?Set MIGRATION_DATABASE_URL}
+      APP_DATABASE_URL: ${APP_DATABASE_URL:?Set APP_DATABASE_URL}
+      DBA_DATABASE_URL: ${DBA_DATABASE_URL:?Set DBA_DATABASE_URL}
+      REPORTS_DATABASE_URL: ${REPORTS_DATABASE_URL:?Set REPORTS_DATABASE_URL}
+      BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:?Set BACKUP_DATABASE_URL}
+      RESTORE_DATABASE_URL: ${RESTORE_DATABASE_URL:?Set RESTORE_DATABASE_URL}
     command: ["node", "scripts/db-run.cjs", "migrate"]
     depends_on:
       postgres: { condition: service_healthy }
   api:
     build: { context: .., dockerfile: docker/Dockerfile }
     environment:
-      DATABASE_URL: postgresql://driftcontrol:${DB_PASSWORD}@postgres:5432/driftcontrol?schema=public
+      APP_DATABASE_URL: ${APP_DATABASE_URL:?Set APP_DATABASE_URL}
+      DBA_DATABASE_URL: ${DBA_DATABASE_URL:?Set DBA_DATABASE_URL}
+      BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:?Set BACKUP_DATABASE_URL}
       JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET}
       REPORTS_TOKEN: ${REPORTS_TOKEN:?Set REPORTS_TOKEN}
       REPORTS_URL: http://reports:3002
@@ -34,7 +42,7 @@ services:
     build: { context: .., dockerfile: docker/Dockerfile }
     command: ["node", "apps/reports/src/server.cjs"]
     environment:
-      DATABASE_URL: postgresql://driftcontrol:${DB_PASSWORD}@postgres:5432/driftcontrol?schema=public
+      REPORTS_DATABASE_URL: ${REPORTS_DATABASE_URL:?Set REPORTS_DATABASE_URL}
       REPORTS_TOKEN: ${REPORTS_TOKEN:?Set REPORTS_TOKEN}
       REPORTS_HOST: 0.0.0.0
     depends_on:
@@ -43,7 +51,8 @@ services:
     build: { context: .., dockerfile: docker/Dockerfile }
     command: ["node", "scripts/backup-scheduler.cjs"]
     environment:
-      DATABASE_URL: postgresql://driftcontrol:${DB_PASSWORD}@postgres:5432/driftcontrol?schema=public
+      BACKUP_DATABASE_URL: ${BACKUP_DATABASE_URL:?Set BACKUP_DATABASE_URL}
+      DBA_DATABASE_URL: ${DBA_DATABASE_URL:?Set DBA_DATABASE_URL}
       BACKUP_DIR: /app/backups
     volumes: ["backups:/app/backups"]
     depends_on:

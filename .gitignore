@@ -4,6 +4,7 @@ build/
 .env
 .env.local
 .env.demo
+.env*.rbac
 *.log
 .DS_Store
 coverage/

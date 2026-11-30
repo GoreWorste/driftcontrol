@@ -17,13 +17,15 @@ export function StageDetailPage() {
   const { hasPermission } = useAuth();
   const queryClient = useQueryClient();
   const canAssign = hasPermission('judge.assign');
+  const canCorrectResults = hasPermission('score.edit_after_close');
   const [judgeUserId, setJudgeUserId] = useState('');
+  const [correction, setCorrection] = useState({ applicationId: '', score: '', reason: '' });
   const { data, isLoading, isError } = useQuery({
     queryKey: ['stage', id],
     queryFn: () => api<{
       name: string; status: string; funnel: Record<string, number>;
       applications: { id: string; carNumber: number; driver: string; car: string; status: string; statusName: string }[];
-      results: { place: number; driver: string; qualificationTotal: number; points: number }[];
+      results: { applicationId: string; place: number; driver: string; qualificationTotal: number; points: number }[];
     }>(`/stages/${id}`),
     enabled: !!id,
   });
@@ -32,6 +34,17 @@ export function StageDetailPage() {
   const assignJudge = useMutation({
     mutationFn: () => api(`/stages/${id}/judges`, { method: 'POST', body: JSON.stringify({ judgeUserId }) }),
     onSuccess: async () => { setJudgeUserId(''); await queryClient.invalidateQueries({ queryKey: ['stage-judges', id] }); },
+  });
+  const correctResult = useMutation({
+    mutationFn: () => api(`/judging/stages/${id}/scores`, {
+      method: 'POST',
+      body: JSON.stringify({ ...correction, score: Number(correction.score), reason: correction.reason.trim() }),
+    }),
+    onSuccess: async () => {
+      setCorrection({ applicationId: '', score: '', reason: '' });
+      await Promise.all([['stage', id], ['stages'], ['public-results'], ['dashboard-stats']].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey })));
+    },
   });
 
   if (isLoading) return <QueryLoader />;
@@ -93,7 +106,7 @@ export function StageDetailPage() {
             </thead>
             <tbody>
               {data.results.map((r) => (
-                <tr key={r.place} className="border-t border-[var(--border)] table-row-hover">
+                <tr key={r.applicationId} className="border-t border-[var(--border)] table-row-hover">
                   <td className="p-2 tabular-nums font-medium">{r.place}</td>
                   <td className="p-2">{r.driver}</td>
                   <td className="p-2 text-right tabular-nums">{r.qualificationTotal?.toFixed(1)}</td>
@@ -102,6 +115,29 @@ export function StageDetailPage() {
               ))}
             </tbody>
           </table>
+        </Card>
+      )}
+
+      {canCorrectResults && ['COMPLETED', 'PUBLISHED'].includes(data.status) && data.results.length > 0 && (
+        <Card title="Корректировка результатов" hover={false}>
+          <form className="grid gap-3 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); correctResult.mutate(); }}>
+            <label className="text-sm">Пилот
+              <select required className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-asphalt px-3 py-2" value={correction.applicationId} onChange={(event) => setCorrection({ ...correction, applicationId: event.target.value })}>
+                <option value="">Выберите пилота</option>
+                {data.results.map((result) => <option key={result.applicationId} value={result.applicationId}>{result.driver}</option>)}
+              </select>
+            </label>
+            <label className="text-sm">Баллы
+              <input required type="number" min={0} max={100} step="0.01" className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-asphalt px-3 py-2" value={correction.score} onChange={(event) => setCorrection({ ...correction, score: event.target.value })} />
+            </label>
+            <label className="text-sm sm:col-span-2">Причина
+              <textarea required maxLength={500} className="mt-1 block w-full rounded-lg border border-[var(--border)] bg-asphalt px-3 py-2" value={correction.reason} onChange={(event) => setCorrection({ ...correction, reason: event.target.value })} />
+            </label>
+            {data.status === 'PUBLISHED' && <p className="text-sm text-muted sm:col-span-2">После корректировки итоговый протокол потребуется опубликовать заново.</p>}
+            {correctResult.error && <p role="alert" className="text-sm text-danger sm:col-span-2">{correctResult.error.message}</p>}
+            {correctResult.isSuccess && <p role="status" className="text-sm text-muted sm:col-span-2">Результаты пересчитаны.</p>}
+            <Button type="submit" disabled={!correction.applicationId || !correction.score || !correction.reason.trim() || correctResult.isPending}>Сохранить корректировку</Button>
+          </form>
         </Card>
       )}
 

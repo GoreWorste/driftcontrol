@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { api, setToken, clearToken, getToken } from '../api/client';
 import { ROLE_LABELS } from '@driftcontrol/shared';
 import type { AppRole } from '@driftcontrol/shared';
@@ -8,6 +9,7 @@ export interface User {
   login: string;
   email: string;
   fullName: string;
+  phone?: string | null;
   roles: AppRole[];
   permissions: string[];
   settings?: { theme: string; locale: string };
@@ -19,6 +21,7 @@ interface RegisterData {
   password: string;
   fullName: string;
   phone?: string;
+  accountType?: 'DRIVER' | 'SPECTATOR';
 }
 
 interface AuthContextType {
@@ -36,6 +39,7 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -54,11 +58,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       applyTheme(me.settings?.theme || 'dark');
     } catch {
       clearToken();
+      queryClient.clear();
       setUser(null);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [queryClient]);
 
   useEffect(() => { fetchMe(); }, [fetchMe]);
 
@@ -67,6 +72,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify({ login: loginStr, password }),
     });
+    queryClient.clear();
     setToken(res.accessToken);
     setUser(res.user);
     applyTheme(res.user.settings?.theme || 'dark');
@@ -77,17 +83,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       method: 'POST',
       body: JSON.stringify(data),
     });
+    queryClient.clear();
     setToken(res.accessToken);
     setUser(res.user);
     applyTheme(res.user.settings?.theme || 'dark');
   };
 
   const logout = async () => {
-    try {
-      await api('/auth/logout', { method: 'POST' });
-    } catch { /* ignore */ }
+    const revoke = api('/auth/logout', { method: 'POST' }).catch(() => undefined);
     clearToken();
+    queryClient.clear();
     setUser(null);
+    await revoke;
   };
 
   const hasPermission = (perm: string) => user?.permissions.includes(perm) ?? false;

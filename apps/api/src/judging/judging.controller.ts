@@ -12,13 +12,13 @@ export class JudgingController {
   constructor(private readonly judging: JudgingService) {}
 
   @Get('assignments')
-  @RequirePermission('score.edit', 'score.edit_after_close')
+  @RequirePermission('score.edit_assigned')
   assignments(@CurrentUser('sub') userId: string) {
     return this.judging.assignments(BigInt(userId));
   }
 
   @Post('stages/:stageId/scores')
-  @RequirePermission('score.edit', 'score.edit_after_close')
+  @RequirePermission('score.edit_assigned', 'score.edit_after_close')
   saveScore(
     @Param('stageId') rawStageId: string,
     @CurrentUser('sub') userId: string,
@@ -36,7 +36,7 @@ export class JudgingController {
     }
     return this.judging.saveScore({
       stageId: idValue(rawStageId),
-      applicationId: BigInt(body.applicationId),
+      applicationId: idValue(body.applicationId),
       judgeUserId: BigInt(userId),
       roles,
       score: body.score,

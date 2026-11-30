@@ -1,0 +1,434 @@
+[
+ {
+  "shot": "desk_guest_public",
+  "url": "/public",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_guest_login",
+  "url": "/login",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_guest_register",
+  "url": "/register",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_chief_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_chief_championships",
+  "url": "/championships",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_chief_stages",
+  "url": "/stages",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_chief_applications",
+  "url": "/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_chief_teams",
+  "url": "/teams",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_chief_dictionaries",
+  "url": "/dictionaries",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_chief_audit",
+  "url": "/audit",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_chief_me",
+  "url": "/me",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_chief_me_reports",
+  "url": "/me/reports",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_organizer_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_organizer_stages",
+  "url": "/stages",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_organizer_applications",
+  "url": "/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_organizer_imports_applications",
+  "url": "/imports/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_organizer_me_work",
+  "url": "/me/work",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_organizer_tickets",
+  "url": "/tickets",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_judge_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_judge_me_judging",
+  "url": "/me/judging",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_judge_applications",
+  "url": "/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_driver1_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_driver1_me",
+  "url": "/me",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_driver1_me_applications",
+  "url": "/me/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_driver1_me_cars",
+  "url": "/me/cars",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_driver1_me_results",
+  "url": "/me/results",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_driver1_me_profile",
+  "url": "/me/profile",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_dba_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_dba_dba",
+  "url": "/dba",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_dba_dba_backups",
+  "url": "/dba/backups",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_dba_dba_maintenance",
+  "url": "/dba/maintenance",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_dba_dba_performance",
+  "url": "/dba/performance",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_dba_dba_privileges",
+  "url": "/dba/privileges",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_dba_dba_emergency",
+  "url": "/dba/emergency",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_dba_audit",
+  "url": "/audit",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "desk_dba_me_admin",
+  "url": "/me/admin",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_guest_public",
+  "url": "/public",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_guest_login",
+  "url": "/login",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_guest_register",
+  "url": "/register",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_chief_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_chief_championships",
+  "url": "/championships",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_chief_stages",
+  "url": "/stages",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_chief_applications",
+  "url": "/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_chief_teams",
+  "url": "/teams",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_chief_dictionaries",
+  "url": "/dictionaries",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_chief_audit",
+  "url": "/audit",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_chief_me",
+  "url": "/me",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_chief_me_reports",
+  "url": "/me/reports",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_organizer_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_organizer_stages",
+  "url": "/stages",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_organizer_applications",
+  "url": "/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_organizer_imports_applications",
+  "url": "/imports/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_organizer_me_work",
+  "url": "/me/work",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_organizer_tickets",
+  "url": "/tickets",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_judge_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_judge_me_judging",
+  "url": "/me/judging",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_judge_applications",
+  "url": "/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_driver1_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_driver1_me",
+  "url": "/me",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_driver1_me_applications",
+  "url": "/me/applications",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_driver1_me_cars",
+  "url": "/me/cars",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_driver1_me_results",
+  "url": "/me/results",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_driver1_me_profile",
+  "url": "/me/profile",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_dba_root",
+  "url": "/",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_dba_dba",
+  "url": "/dba",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_dba_dba_backups",
+  "url": "/dba/backups",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_dba_dba_maintenance",
+  "url": "/dba/maintenance",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_dba_dba_performance",
+  "url": "/dba/performance",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_dba_dba_privileges",
+  "url": "/dba/privileges",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_dba_dba_emergency",
+  "url": "/dba/emergency",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_dba_audit",
+  "url": "/audit",
+  "overflow": 0,
+  "errors": []
+ },
+ {
+  "shot": "mob_dba_me_admin",
+  "url": "/me/admin",
+  "overflow": 0,
+  "errors": []
+ }
+]

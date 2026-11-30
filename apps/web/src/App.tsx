@@ -14,6 +14,7 @@ import { AuditPage } from './pages/AuditPage';
 import { TeamsPage } from './pages/TeamsPage';
 import { DictionariesPage } from './pages/DictionariesPage';
 import { PublicPage } from './pages/PublicPage';
+import { TicketsPage } from './pages/TicketsPage';
 import { DbaHealthPage } from './pages/dba/DbaHealthPage';
 import { DbaBackupsPage } from './pages/dba/DbaBackupsPage';
 import { DbaMaintenancePage } from './pages/dba/DbaMaintenancePage';
@@ -31,6 +32,7 @@ import { MeWorkPage } from './pages/me/MeWorkPage';
 import { MeJudgingPage } from './pages/me/MeJudgingPage';
 import { MeReportsPage } from './pages/me/MeReportsPage';
 import { MeAdminPage } from './pages/me/MeAdminPage';
+import { applicationReadPermissions as applicationAccess, stageReadPermissions as stageAccess, type Permission } from '@driftcontrol/shared';
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { user, loading } = useAuth();
@@ -39,42 +41,52 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+function access(element: React.ReactNode, ...permissions: Permission[]) {
+  return <PermittedRoute permissions={permissions}>{element}</PermittedRoute>;
+}
+
+function PermittedRoute({ children, permissions }: { children: React.ReactNode; permissions: Permission[] }) {
+  const { hasPermission } = useAuth();
+  return permissions.some(hasPermission) ? <>{children}</> : <Navigate to="/" replace />;
+}
+
 export default function App() {
   const { user, loading } = useAuth();
 
   return (
     <Routes>
-      <Route path="/login" element={loading ? <LoadingScreen /> : user ? <Navigate to="/" replace /> : <LoginPage />} />
-      <Route path="/register" element={loading ? <LoadingScreen /> : user ? <Navigate to="/" replace /> : <RegisterPage />} />
+      <Route path="/login" element={loading ? <LoadingScreen /> : user ? <Navigate to={new URLSearchParams(window.location.search).get('next') || '/'} replace /> : <LoginPage />} />
+      <Route path="/register" element={loading ? <LoadingScreen /> : user ? <Navigate to={new URLSearchParams(window.location.search).get('next') || '/'} replace /> : <RegisterPage />} />
       <Route path="/public" element={<PublicPage />} />
       <Route element={<ProtectedRoute><Layout /></ProtectedRoute>}>
         <Route index element={<DashboardPage />} />
-        <Route path="championships" element={<ChampionshipsPage />} />
-        <Route path="stages" element={<StagesPage />} />
-        <Route path="stages/:id" element={<StageDetailPage />} />
-        <Route path="applications" element={<ApplicationsPage />} />
-        <Route path="teams" element={<TeamsPage />} />
-        <Route path="dictionaries" element={<DictionariesPage />} />
-        <Route path="imports/applications" element={<ImportApplicationsPage />} />
-        <Route path="audit" element={<AuditPage />} />
+        <Route path="championships" element={access(<ChampionshipsPage />, 'championship.read', ...stageAccess)} />
+        <Route path="stages" element={access(<StagesPage />, ...stageAccess)} />
+        <Route path="stages/:id" element={access(<StageDetailPage />, ...stageAccess)} />
+        <Route path="applications" element={access(<ApplicationsPage />, ...applicationAccess)} />
+        <Route path="teams" element={access(<TeamsPage />, 'team.read')} />
+        <Route path="dictionaries" element={access(<DictionariesPage />, 'dictionary.manage')} />
+        <Route path="imports/applications" element={access(<ImportApplicationsPage />, 'import.manage')} />
+        <Route path="tickets" element={access(<TicketsPage />, 'ticket.manage')} />
+        <Route path="audit" element={access(<AuditPage />, 'audit.read', 'dba.audit.read')} />
         <Route path="me" element={<MeLayout />}>
           <Route index element={<MeOverviewPage />} />
           <Route path="profile" element={<MeProfilePage />} />
           <Route path="settings" element={<MeSettingsPage />} />
-          <Route path="cars" element={<MeCarsPage />} />
-          <Route path="applications" element={<MeApplicationsPage />} />
-          <Route path="results" element={<MeResultsPage />} />
-          <Route path="work" element={<MeWorkPage />} />
-          <Route path="judging" element={<MeJudgingPage />} />
-          <Route path="reports" element={<MeReportsPage />} />
-          <Route path="admin" element={<MeAdminPage />} />
+          <Route path="cars" element={access(<MeCarsPage />, 'car.read_own')} />
+          <Route path="applications" element={access(<MeApplicationsPage />, ...applicationAccess)} />
+          <Route path="results" element={access(<MeResultsPage />, 'result.read_own')} />
+          <Route path="work" element={access(<MeWorkPage />, 'application.read')} />
+          <Route path="judging" element={access(<MeJudgingPage />, 'score.edit_assigned')} />
+          <Route path="reports" element={access(<MeReportsPage />, 'report.read')} />
+          <Route path="admin" element={access(<MeAdminPage />, 'access_matrix.read')} />
         </Route>
-        <Route path="dba" element={<DbaHealthPage />} />
-        <Route path="dba/backups" element={<DbaBackupsPage />} />
-        <Route path="dba/maintenance" element={<DbaMaintenancePage />} />
-        <Route path="dba/performance" element={<DbaPerformancePage />} />
-        <Route path="dba/privileges" element={<DbaPrivilegesPage />} />
-        <Route path="dba/emergency" element={<DbaEmergencyPage />} />
+        <Route path="dba" element={access(<DbaHealthPage />, 'dba.health.read')} />
+        <Route path="dba/backups" element={access(<DbaBackupsPage />, 'dba.backup.manage')} />
+        <Route path="dba/maintenance" element={access(<DbaMaintenancePage />, 'dba.maintenance.manage')} />
+        <Route path="dba/performance" element={access(<DbaPerformancePage />, 'dba.performance.read')} />
+        <Route path="dba/privileges" element={access(<DbaPrivilegesPage />, 'dba.privileges.read')} />
+        <Route path="dba/emergency" element={access(<DbaEmergencyPage />, 'dba.breakglass.manage')} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

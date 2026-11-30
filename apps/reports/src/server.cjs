@@ -1,9 +1,8 @@
 const { createServer } = require('node:http');
 const { timingSafeEqual } = require('node:crypto');
-const { resolve } = require('node:path');
-require('dotenv').config({ path: resolve(__dirname, '../../../.env') });
+require('../../../scripts/db-config.cjs').loadServiceEnv('reports');
 const { PrismaClient } = require('@prisma/client');
-const db = new PrismaClient({ datasources: { db: { url: process.env.REPORTS_DATABASE_URL || process.env.DATABASE_URL } } });
+const db = new PrismaClient({ datasources: { db: { url: process.env.REPORTS_DATABASE_URL } } });
 const token = process.env.REPORTS_TOKEN || 'local-reports-token';
 if (process.env.NODE_ENV === 'production' && token.length < 32) throw new Error('Set REPORTS_TOKEN with at least 32 characters');
 function authorized(header = '') {
@@ -23,7 +22,7 @@ const server = createServer(async (req, res) => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
       await tx.$executeRaw`SET LOCAL statement_timeout = '2000ms'`;
       if (req.url === '/health') { await tx.$queryRaw`SELECT 1`; return null; }
-      return tx.$queryRaw`SELECT status_code AS status, count(*)::int AS count FROM v_applications_registry GROUP BY status_code ORDER BY status_code`;
+      return tx.$queryRaw`SELECT status_code AS status, count FROM public.v_application_status_summary ORDER BY status_code`;
     }, { timeout: 2500 });
     send(200, req.url === '/health' ? { status: 'ok', service: 'reports' } : { generatedAt: new Date().toISOString(), applicationsByStatus: rows });
   } catch { send(503, { message: 'Database unavailable' }); }

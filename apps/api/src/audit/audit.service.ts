@@ -51,10 +51,13 @@ export class AuditService {
     });
   }
 
-  async findMany(params: { page?: number; size?: number; objectType?: string; infrastructure?: boolean }) {
+  async findMany(params: { page?: number; size?: number; objectType?: string }) {
     const page = params.page || 1;
     const size = Math.min(params.size || 25, 100);
-    const where = { ...(params.objectType ? { objectType: params.objectType } : {}), ...(params.infrastructure ? { action: { startsWith: 'dba.' } } : {}) };
+    const where = {
+      ...(params.objectType ? { objectType: params.objectType } : {}),
+      NOT: { action: { startsWith: 'dba.' } },
+    };
 
     const [items, total] = await Promise.all([
       this.prisma.auditLog.findMany({

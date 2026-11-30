@@ -11,11 +11,10 @@ export class PermissionsGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
-    const required = this.reflector.get<string[]>(PERMISSION_KEY, context.getHandler());
-    if (!required?.length) return true;
+    const required = this.reflector.get<string[]>(PERMISSION_KEY, context.getHandler()) ?? [];
 
     const req = context.switchToHttp().getRequest();
-    const userPerms: string[] = req.user?.permissions || [];
+    const userPerms: string[] = req.user?.permissions ?? [];
     const hasPermission = required.some((p) => userPerms.includes(p));
 
     if (!hasPermission) {

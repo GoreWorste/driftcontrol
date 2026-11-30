@@ -1,11 +1,10 @@
-import { Body, Controller, Get, Param, Post, Req, UseGuards, BadRequestException } from '@nestjs/common';
-import { Request } from 'express';
+import { Body, Controller, Get, Param, Post, Query, UseGuards, BadRequestException } from '@nestjs/common';
 import { DbaService } from './dba.service';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
-import { idValue } from '../common/input';
+import { idValue, pageValue } from '../common/input';
 
 @Controller('dba')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -57,6 +56,21 @@ export class DbaController {
     return this.dba.getPrivileges();
   }
 
+  @Get('schema')
+  @RequirePermission('dba.migrations.read')
+  getSchema() {
+    return this.dba.getSchema();
+  }
+
+  @Get('audit')
+  @RequirePermission('dba.audit.read')
+  getAudit(@Query('page') page?: string, @Query('size') size?: string, @Query('objectType') objectType?: string) {
+    if (objectType !== undefined && (typeof objectType !== 'string' || !/^[a-z_]{1,60}$/.test(objectType))) {
+      throw new BadRequestException('Некорректный тип объекта.');
+    }
+    return this.dba.getAudit(pageValue(page, 1), pageValue(size, 25, 100), objectType);
+  }
+
   @Get('emergency')
   @RequirePermission('dba.breakglass.manage')
   getEmergency() {
@@ -65,20 +79,20 @@ export class DbaController {
 
   @Post('emergency')
   @RequirePermission('dba.breakglass.manage')
-  createEmergency(@CurrentUser('sub') userId: string, @CurrentUser('roles') roles: string[], @Req() req: Request) {
-    const reason = req.body?.reason as string;
-    if (!reason?.trim()) {
-      throw new BadRequestException({ message: 'Укажите причину' });
+  createEmergency(@CurrentUser('sub') userId: string, @Body() body: { reason?: unknown }) {
+    const reason = body?.reason;
+    if (typeof reason !== 'string' || !reason.trim() || reason.length > 2000) {
+      throw new BadRequestException('Укажите причину длиной до 2000 символов.');
     }
-    return this.dba.createEmergencyRequest(BigInt(userId), roles, reason);
+    return this.dba.createEmergencyRequest(BigInt(userId), reason.trim());
   }
 
   @Post('emergency/:id/decision')
   @RequirePermission('dba.breakglass.manage')
-  decideEmergency(@Param('id') id: string, @CurrentUser('sub') userId: string, @CurrentUser('roles') roles: string[], @Body() body: { decision?: string; note?: string }) {
-    if (!['APPROVE', 'REJECT'].includes(body?.decision ?? '') || (body.note !== undefined && (typeof body.note !== 'string' || body.note.length > 500))) {
+  decideEmergency(@Param('id') id: string, @CurrentUser('sub') userId: string, @Body() body: { decision?: string; note?: string }) {
+    if ((body?.decision !== 'APPROVE' && body?.decision !== 'REJECT') || (body.note !== undefined && (typeof body.note !== 'string' || body.note.length > 500))) {
       throw new BadRequestException('Некорректное решение по заявке');
     }
-    return this.dba.decideEmergencyRequest(idValue(id), BigInt(userId), roles, body.decision!, body.note?.trim() || null);
+    return this.dba.decideEmergencyRequest(idValue(id), BigInt(userId), body.decision, body.note?.trim() || null);
   }
 }

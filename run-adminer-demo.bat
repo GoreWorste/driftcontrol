@@ -45,19 +45,18 @@ echo   Site:    http://localhost:5173
 echo   API:     http://localhost:3001/health
 echo   Adminer: http://localhost:8080
 echo.
-echo   Adminer login: System PostgreSQL, server postgres
-echo   user driftcontrol, password driftcontrol, database driftcontrol
+echo   Adminer: PostgreSQL, server postgres, database driftcontrol
+echo   Test SQL permissions with dc_dba_login or dc_analyst_login.
+echo   Individual passwords: see .env.docker.rbac.
 echo   Demo users: dba, chief, driver1  password: password123
 echo   Stop site: Ctrl+C. Stop containers: pnpm docker:down
 echo.
 
-cd apps\api
-call node node_modules\@nestjs\cli\bin\nest.js build
-cd ..\..
+call pnpm build
 if errorlevel 1 goto build_error
 
 set DRIFT_ENV_FILE=.env.docker
-node scripts\start-demo.cjs
+node scripts\start-demo.cjs --skip-setup
 set "RESULT=%ERRORLEVEL%"
 endlocal & exit /b %RESULT%
 

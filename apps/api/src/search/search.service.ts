@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { isOrganizer, visibleApplications, visibleStages } from '../common/business-scope';
 
 @Injectable()
 export class SearchService {
@@ -9,40 +9,31 @@ export class SearchService {
   async find(query: string, userId: bigint, roles: string[]) {
     const items: { kind: string; title: string; description: string; href: string }[] = [];
     const text = { contains: query, mode: 'insensitive' as const };
-    const isOrganizer = roles.some((role) => ['CHIEF_ORGANIZER', 'ORGANIZER'].includes(role));
-    const isJudge = !isOrganizer && roles.includes('JUDGE');
-    const isDriver = !isOrganizer && !isJudge && roles.includes('DRIVER');
-    const visibleStage: Prisma.StageWhereInput = isJudge
-      ? { judgeAssignments: { some: { judgeUserId: userId } } }
-      : isDriver
-        ? { status: { in: ['REGISTRATION_OPEN', 'COMPLETED', 'PUBLISHED'] } }
-        : {};
+    const staff = isOrganizer(roles);
+    const visibleStage = visibleStages(userId, roles);
 
     const championships = await this.prisma.championship.findMany({
       where: {
         archivedAt: null, name: text,
-        ...(!isOrganizer ? { stages: { some: { archivedAt: null, ...visibleStage } } } : {}),
+        ...(!staff ? { stages: { some: visibleStage } } : {}),
       }, take: 5, orderBy: { name: 'asc' }, select: { id: true, name: true },
     });
     for (const row of championships) items.push({ kind: 'Чемпионат', title: row.name, description: 'Чемпионат DriftControl', href: '/championships' });
 
     const stages = await this.prisma.stage.findMany({
-      where: { archivedAt: null, ...visibleStage, OR: [{ name: text }, { track: { name: text } }, { track: { city: text } }] },
+      where: { AND: [visibleStage, { OR: [{ name: text }, { track: { name: text } }, { track: { city: text } }] }] },
       take: 7, orderBy: { eventDate: 'desc' }, include: { championship: { select: { name: true } }, track: { select: { city: true } } },
     });
     for (const row of stages) items.push({ kind: 'Этап', title: row.name, description: `${row.championship.name} · ${row.track.city}`, href: `/stages/${row.id}` });
 
-    if (isOrganizer || isJudge || isDriver) {
-      const driver = isDriver ? await this.prisma.driver.findFirst({ where: { userId }, select: { id: true } }) : null;
+    if (staff || roles.includes('JUDGE') || roles.includes('DRIVER')) {
       const applications = await this.prisma.application.findMany({
         where: {
-          archivedAt: null,
-          ...(isJudge ? { stage: { judgeAssignments: { some: { judgeUserId: userId } } }, status: { code: 'APPROVED' } } : {}),
-          ...(isDriver ? { driverId: driver?.id ?? -1n } : {}),
+          ...visibleApplications(userId, roles),
           OR: [
             { driver: { firstName: text } }, { driver: { lastName: text } },
             { car: { make: text } }, { car: { model: text } },
-            ...( /^\d+$/.test(query) ? [{ carNumber: Number(query) }] : []),
+            ...(/^\d{1,4}$/.test(query) ? [{ carNumber: Number(query) }] : []),
           ],
         },
         take: 5, orderBy: { submittedAt: 'desc' },

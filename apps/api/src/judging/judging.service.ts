@@ -8,7 +8,7 @@ export class JudgingService {
 
   async assignments(judgeUserId: bigint) {
     const assignments = await this.prisma.judgeAssignment.findMany({
-      where: { judgeUserId },
+      where: { judgeUserId, stage: { archivedAt: null, championship: { archivedAt: null } } },
       include: {
         stage: {
           include: {
@@ -54,21 +54,31 @@ export class JudgingService {
     stageId: bigint; applicationId: bigint; judgeUserId: bigint; roles: string[]; score: number; reason: string | null;
   }) {
     return this.prisma.$transaction(async (tx) => {
-      const stage = await tx.stage.findUnique({
-        where: { id: input.stageId },
+      const stage = await tx.stage.findFirst({
+        where: { id: input.stageId, archivedAt: null, championship: { archivedAt: null } },
         select: { id: true, status: true, championshipId: true, championship: { select: { pointsTable: true } } },
       });
       if (!stage) throw new NotFoundException('Этап не найден');
-      const chief = input.roles.includes('CHIEF_ORGANIZER');
-      const active = stage.status === 'IN_PROGRESS';
       const afterClose = ['COMPLETED', 'PUBLISHED'].includes(stage.status);
-      if (!active && !(afterClose && chief && Boolean(input.reason))) {
-        throw new ForbiddenException('Оценки принимаются только во время этапа; исправление закрытого этапа требует главного организатора и причины');
+      if (afterClose) {
+        if (!input.roles.includes('CHIEF_ORGANIZER') || !input.reason) {
+          throw new ForbiddenException('Исправление закрытого этапа требует главного организатора и причины');
+        }
+      } else {
+        if (stage.status !== 'IN_PROGRESS' || !input.roles.includes('JUDGE')) {
+          throw new ForbiddenException('Оценку во время заезда выставляет назначенный судья');
+        }
+        const assignment = await tx.judgeAssignment.findUnique({
+          where: { stageId_judgeUserId: { stageId: input.stageId, judgeUserId: input.judgeUserId } },
+          select: { id: true },
+        });
+        if (!assignment) throw new ForbiddenException('Судья не назначен на этот этап');
       }
-      const assignment = await tx.judgeAssignment.findUnique({
-        where: { stageId_judgeUserId: { stageId: input.stageId, judgeUserId: input.judgeUserId } },
+      const application = await tx.application.findFirst({
+        where: { id: input.applicationId, stageId: input.stageId, archivedAt: null, status: { code: 'APPROVED' } },
+        select: { id: true },
       });
-      if (!assignment && !(afterClose && chief)) throw new ForbiddenException('Судья не назначен на этот этап');
+      if (!application) throw new NotFoundException('Допущенная заявка не найдена на этом этапе');
 
       const previous = await tx.qualificationScore.findUnique({
         where: { stageId_applicationId_judgeUserId: { stageId: input.stageId, applicationId: input.applicationId, judgeUserId: input.judgeUserId } },
@@ -80,9 +90,12 @@ export class JudgingService {
       });
 
       const averages = await tx.$queryRaw<{ application_id: bigint; average: Prisma.Decimal }[]>`
-        SELECT application_id, AVG(score)::numeric(6,2) AS average
-        FROM qualification_scores WHERE stage_id=${input.stageId}
-        GROUP BY application_id ORDER BY AVG(score) DESC, application_id ASC`;
+        SELECT qs.application_id, AVG(qs.score)::numeric(6,2) AS average
+        FROM qualification_scores qs
+        JOIN applications a ON a.id = qs.application_id
+        JOIN application_statuses status ON status.id = a.status_id
+        WHERE qs.stage_id = ${input.stageId} AND a.archived_at IS NULL AND status.code = 'APPROVED'
+        GROUP BY qs.application_id ORDER BY AVG(qs.score) DESC, qs.application_id ASC`;
       for (let index = 0; index < averages.length; index++) {
         const row = averages[index];
         await tx.stageResult.upsert({

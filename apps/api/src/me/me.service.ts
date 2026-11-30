@@ -1,6 +1,10 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import type { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AppRole } from '@driftcontrol/shared';
+import { isOrganizer, visibleApplications, visibleStages } from '../common/business-scope';
+
+type CarInput = { make: string; model: string; year: number; vin: string | null; carClassId: bigint };
 
 @Injectable()
 export class MeService {
@@ -86,7 +90,7 @@ export class MeService {
       roles: this.rolesOf(user),
       lastLoginAt: user.lastLoginAt,
       settings: this.serializeSettings(user.settings),
-      driver: this.serializeDriver(user.driver),
+      driver: this.rolesOf(user).includes('DRIVER') ? this.serializeDriver(user.driver) : null,
     };
   }
 
@@ -112,7 +116,7 @@ export class MeService {
       phone: user.phone,
       roles: this.rolesOf(user),
       settings: this.serializeSettings(user.settings),
-      driver: this.serializeDriver(user.driver),
+      driver: this.rolesOf(user).includes('DRIVER') ? this.serializeDriver(user.driver) : null,
     };
   }
 
@@ -140,7 +144,7 @@ export class MeService {
     },
   ) {
     const user = await this.loadUser(userId);
-    if (!user.driver) {
+    if (!user.driver || user.driver.archivedAt) {
       throw new ForbiddenException({ code: 'FORBIDDEN', message: 'Профиль пилота не привязан' });
     }
 
@@ -168,11 +172,8 @@ export class MeService {
   }
 
   async getCars(userId: bigint) {
-    const user = await this.loadUser(userId);
-    if (!user.driver) return { items: [] };
-
     const cars = await this.prisma.car.findMany({
-      where: { ownerDriverId: user.driver.id, archivedAt: null },
+      where: this.ownedCars(userId),
       include: { carClass: true },
       orderBy: { updatedAt: 'desc' },
     });
@@ -185,24 +186,57 @@ export class MeService {
         year: c.year,
         vin: c.vin,
         carClass: c.carClass.nameRu,
+        carClassId: c.carClassId.toString(),
       })),
     };
+  }
+
+  private ownedCars(userId: bigint): Prisma.CarWhereInput {
+    return { archivedAt: null, ownerDriver: { userId, archivedAt: null } };
+  }
+
+  async getCarClasses() {
+    const classes = await this.prisma.carClass.findMany({
+      where: { isActive: true }, select: { id: true, nameRu: true }, orderBy: { sortOrder: 'asc' },
+    });
+    return classes.map((category) => ({ id: category.id.toString(), label: category.nameRu }));
+  }
+
+  async saveCar(userId: bigint, input: CarInput, carId?: bigint) {
+    return this.prisma.$transaction(async (tx) => {
+      const category = await tx.carClass.findFirst({ where: { id: input.carClassId, isActive: true }, select: { id: true } });
+      if (!category) throw new BadRequestException('Выберите действующий класс автомобиля');
+      let id: bigint;
+      if (carId === undefined) {
+        const driver = await tx.driver.findFirst({ where: { userId, archivedAt: null }, select: { id: true } });
+        if (!driver) throw new ForbiddenException('Активный профиль пилота не найден');
+        const created = await tx.car.create({ data: { ...input, ownerDriverId: driver.id }, select: { id: true } });
+        id = created.id;
+      } else {
+        const updated = await tx.car.updateMany({ where: { id: carId, ...this.ownedCars(userId) }, data: input });
+        if (!updated.count) throw new NotFoundException('Автомобиль не найден');
+        id = carId;
+      }
+      await tx.auditLog.create({
+        data: { actorId: userId, action: carId === undefined ? 'car.create' : 'car.update', objectType: 'car', objectId: id },
+      });
+      return { id: id.toString() };
+    });
+  }
+
+  async archiveCar(userId: bigint, id: bigint) {
+    return this.prisma.$transaction(async (tx) => {
+      const archived = await tx.car.updateMany({ where: { id, ...this.ownedCars(userId) }, data: { archivedAt: new Date() } });
+      if (!archived.count) throw new NotFoundException('Автомобиль не найден');
+      await tx.auditLog.create({ data: { actorId: userId, action: 'car.archive', objectType: 'car', objectId: id } });
+      return { success: true };
+    });
   }
 
   async getApplications(userId: bigint, page = 1, size = 25) {
     const user = await this.loadUser(userId);
     const roles = this.rolesOf(user);
-    const isOrganizer = roles.some((role) => ['CHIEF_ORGANIZER', 'ORGANIZER'].includes(role));
-    const isJudge = !isOrganizer && roles.includes('JUDGE');
-    const isDriver = !isOrganizer && !isJudge && roles.includes('DRIVER');
-
-    const where: Record<string, unknown> = { archivedAt: null };
-    if (isJudge) {
-      where.stage = { judgeAssignments: { some: { judgeUserId: userId } } };
-      where.status = { code: 'APPROVED' };
-    } else if (!isOrganizer) {
-      where.driverId = user.driver?.id ?? -1n;
-    }
+    const where = visibleApplications(userId, roles);
 
     const take = Math.min(size, 100);
     const [items, total] = await Promise.all([
@@ -239,19 +273,19 @@ export class MeService {
       total,
       page,
       size: take,
-      scope: isDriver ? 'own' : isJudge ? 'assigned' : isOrganizer ? 'all' : 'none',
+      scope: roles.includes('DRIVER') ? 'own' : roles.includes('JUDGE') ? 'assigned' : isOrganizer(roles) ? 'all' : 'none',
     };
   }
 
   async getResults(userId: bigint) {
     const user = await this.loadUser(userId);
-    if (!user.driver) {
+    if (!user.driver || user.driver.archivedAt) {
       return { stageResults: [], standings: [] };
     }
 
     const [stageResults, standings] = await Promise.all([
       this.prisma.stageResult.findMany({
-        where: { application: { driverId: user.driver.id } },
+        where: { application: visibleApplications(userId, ['DRIVER']) },
         include: {
           stage: { include: { championship: true, track: true } },
           application: true,
@@ -260,7 +294,7 @@ export class MeService {
         take: 50,
       }),
       this.prisma.championshipStanding.findMany({
-        where: { driverId: user.driver.id },
+        where: { driverId: user.driver.id, championship: { archivedAt: null } },
         include: { championship: true },
         orderBy: { position: 'asc' },
       }),
@@ -301,14 +335,10 @@ export class MeService {
     };
 
     if (roles.includes('DBA')) {
-      const [backups, jobs] = await Promise.all([
-        this.prisma.dbaBackup.count(),
-        this.prisma.dbaMaintenanceJob.count({ where: { status: 'SUCCESS' } }),
-      ]);
       return {
         ...base,
         kind: 'dba',
-        stats: { backups, maintenanceJobs: jobs },
+        stats: {},
         links: [
           { to: '/dba', label: 'Здоровье БД' },
           { to: '/dba/backups', label: 'Резервные копии' },
@@ -342,13 +372,12 @@ export class MeService {
     }
 
     if (roles.includes('JUDGE')) {
-      const assignmentScope = { judgeAssignments: { some: { judgeUserId: userId } } };
       const [stages, applications] = await Promise.all([
         this.prisma.stage.count({
-          where: { archivedAt: null, status: { in: ['IN_PROGRESS', 'COMPLETED', 'PUBLISHED'] }, ...assignmentScope },
+          where: { ...visibleStages(userId, roles), status: { in: ['IN_PROGRESS', 'COMPLETED', 'PUBLISHED'] } },
         }),
         this.prisma.application.count({
-          where: { archivedAt: null, status: { code: 'APPROVED' }, stage: assignmentScope },
+          where: visibleApplications(userId, roles),
         }),
       ]);
       return {

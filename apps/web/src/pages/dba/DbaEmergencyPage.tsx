@@ -29,7 +29,7 @@ export function DbaEmergencyPage() {
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-2xl font-bold">Аварийный доступ (Break-glass)</h2>
-        <p className="text-muted">Учебная двухсторонняя процедура: заявку подтверждают АБД и главный организатор, сессия закрывается через 60 минут. Этот прототип фиксирует согласование в аудите, но не выдаёт реальную роль PostgreSQL и не исполняет команды повышенных привилегий.</p>
+        <p className="text-muted">Учебную заявку согласует второй администратор БД. Согласование действует 60 минут и записывается в журнал. Операции повышенного доступа выполняются по отдельному регламенту вне панели.</p>
       </div>
 
       <Card title="Создать заявку">
@@ -38,6 +38,7 @@ export function DbaEmergencyPage() {
             value={reason}
             onChange={(e) => setReason(e.target.value)}
             placeholder="Причина аварийного доступа (обязательно)"
+            maxLength={2000}
             className="w-full px-4 py-3 rounded-lg bg-asphalt border border-[var(--border)] min-h-[100px] focus:outline-none focus:ring-2 focus:ring-brand/50"
             required
           />

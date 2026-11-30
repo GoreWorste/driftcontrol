@@ -1,15 +1,16 @@
 import { Link, useLocation, Outlet } from 'react-router-dom';
 import {
   LayoutDashboard, Trophy, Flag, FileText, Database, LogOut, Menu, X,
-  Activity, HardDrive, Wrench, Gauge, Shield, AlertTriangle, UserCircle, Users, BookOpen,
+  Activity, HardDrive, Wrench, Gauge, Shield, AlertTriangle, UserCircle, Users, BookOpen, Ticket, Globe,
 } from 'lucide-react';
 import { useState, useMemo } from 'react';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../ui/Button';
 import { GlobalShortcuts } from './GlobalShortcuts';
 import { SystemDbStatus } from './SystemDbStatus';
+import { applicationReadPermissions, stageReadPermissions } from '@driftcontrol/shared';
 
-interface NavItem { to: string; label: string; icon: React.ReactNode; permission?: string }
+interface NavItem { to: string; label: string; icon: React.ReactNode; permission?: string | readonly string[] }
 
 const coreNav: NavItem[] = [
   { to: '/', label: 'Дашборд', icon: <LayoutDashboard size={20} /> },
@@ -17,12 +18,14 @@ const coreNav: NavItem[] = [
 ];
 
 const businessNav: NavItem[] = [
-  { to: '/championships', label: 'Чемпионаты', icon: <Trophy size={20} />, permission: 'championship.read' },
-  { to: '/stages', label: 'Этапы', icon: <Flag size={20} />, permission: 'stage.read' },
-  { to: '/applications', label: 'Заявки', icon: <FileText size={20} />, permission: 'application.read' },
+  { to: '/championships', label: 'Чемпионаты', icon: <Trophy size={20} />, permission: ['championship.read', ...stageReadPermissions] },
+  { to: '/stages', label: 'Этапы', icon: <Flag size={20} />, permission: stageReadPermissions },
+  { to: '/applications', label: 'Заявки', icon: <FileText size={20} />, permission: applicationReadPermissions },
   { to: '/teams', label: 'Команды и тренеры', icon: <Users size={20} />, permission: 'team.read' },
   { to: '/dictionaries', label: 'Справочники', icon: <BookOpen size={20} />, permission: 'dictionary.manage' },
+  { to: '/tickets', label: 'Билеты (касса)', icon: <Ticket size={20} />, permission: 'ticket.manage' },
   { to: '/audit', label: 'Журнал аудита', icon: <Shield size={20} />, permission: 'audit.read' },
+  { to: '/public', label: 'Публичный сайт', icon: <Globe size={20} /> },
 ];
 
 const dbaNav: NavItem[] = [
@@ -32,10 +35,12 @@ const dbaNav: NavItem[] = [
   { to: '/dba/performance', label: 'Производительность', icon: <Gauge size={20} />, permission: 'dba.performance.read' },
   { to: '/dba/privileges', label: 'Роли и привилегии', icon: <Shield size={20} />, permission: 'dba.privileges.read' },
   { to: '/dba/emergency', label: 'Аварийный доступ', icon: <AlertTriangle size={20} />, permission: 'dba.breakglass.manage' },
+  { to: '/audit', label: 'Технический аудит', icon: <Shield size={20} />, permission: 'dba.audit.read' },
 ];
 
 function filterByPermission(items: NavItem[], hasPermission: (p: string) => boolean) {
-  return items.filter((n) => !n.permission || hasPermission(n.permission));
+  return items.filter(({ permission }) => permission === undefined ||
+    (typeof permission === 'string' ? hasPermission(permission) : permission.some(hasPermission)));
 }
 
 /** Один активный пункт: самый длинный совпавший path (иначе /dba светится на /dba/emergency). */
@@ -63,7 +68,6 @@ export function Layout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   const isDbaRoute = location.pathname.startsWith('/dba');
-  /** Полноэкранная панель АБД — только у роли с доступом к здоровью БД; chief на break-glass остаётся в бизнес-меню */
   const isDbaOperatorPanel = isDbaRoute && hasPermission('dba.health.read');
 
   const filteredNav = useMemo(() => {

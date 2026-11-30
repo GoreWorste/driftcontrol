@@ -1,7 +1,7 @@
 import { Injectable, CanActivate, ExecutionContext, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { PrismaService } from '../prisma/prisma.service';
-import { ROLE_PERMISSIONS, AppRole } from '@driftcontrol/shared';
+import { ROLE_PERMISSIONS, authenticatedRole } from '@driftcontrol/shared';
 
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -13,17 +13,23 @@ export class JwtAuthGuard implements CanActivate {
     if (!auth?.startsWith('Bearer ')) {
       throw new UnauthorizedException({ code: 'UNAUTHENTICATED', message: 'Требуется авторизация' });
     }
+    let sub: string;
     try {
-      const token = auth.slice(7);
-      const payload = this.jwt.verify(token);
-      if (typeof payload.sub !== 'string' || !/^[1-9]\d*$/.test(payload.sub)) throw new Error('Invalid subject');
-      const user = await this.prisma.user.findUnique({ where: { id: BigInt(payload.sub) }, include: { roles: { include: { role: true } } } });
-      if (!user || !user.isActive || user.archivedAt) throw new Error('Inactive user');
-      const roles = user.roles.map(r => r.role.code as AppRole);
-      req.user = { ...payload, roles, permissions: [...new Set(roles.flatMap(r => ROLE_PERMISSIONS[r] ?? []))] };
-      return true;
+      const payload = this.jwt.verify(auth.slice(7), { algorithms: ['HS256'] });
+      if (typeof payload.sub !== 'string' || !/^[1-9]\d{0,17}$/.test(payload.sub)) throw new Error('Invalid subject');
+      sub = payload.sub;
     } catch {
       throw new UnauthorizedException({ code: 'UNAUTHENTICATED', message: 'Токен недействителен' });
     }
+    const user = await this.prisma.user.findUnique({
+      where: { id: BigInt(sub) },
+      select: { login: true, isActive: true, archivedAt: true, roles: { select: { role: { select: { code: true } } } } },
+    });
+    const role = user && authenticatedRole(user.roles.map((link) => link.role.code));
+    if (!user || !user.isActive || user.archivedAt || !role) {
+      throw new UnauthorizedException({ code: 'UNAUTHENTICATED', message: 'Доступ этой учётной записи отключён' });
+    }
+    req.user = { sub, login: user.login, roles: [role], permissions: ROLE_PERMISSIONS[role] };
+    return true;
   }
 }

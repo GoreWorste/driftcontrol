@@ -26,7 +26,7 @@ export function DbaBackupsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="font-display text-2xl font-bold">Резервные копии</h2>
-          <p className="text-muted">Полный дамп PostgreSQL с контрольной суммой SHA-256</p>
+          <p className="text-muted">Дамп создаёт выделенная роль копирования. Проверочное восстановление выполняется в отдельной базе.</p>
         </div>
         <Button onClick={() => createBackup.mutate()} disabled={createBackup.isPending} size="lg">
           {createBackup.isPending ? 'Создание...' : 'Создать сейчас'}
@@ -40,7 +40,7 @@ export function DbaBackupsPage() {
             <thead>
               <tr className="text-muted">
                 <th className="text-left p-2">Тип</th>
-                <th className="text-left p-2 hidden md:table-cell">Путь</th>
+                <th className="text-left p-2 hidden md:table-cell">Имя файла</th>
                 <th className="text-right p-2">Размер</th>
                 <th className="text-left p-2">Статус</th>
                 <th className="text-left p-2">Дата</th>

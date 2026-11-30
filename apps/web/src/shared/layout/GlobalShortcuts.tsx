@@ -5,6 +5,7 @@ import { Search, X } from 'lucide-react';
 import { api } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../ui/Button';
+import { applicationReadPermissions, stageReadPermissions } from '@driftcontrol/shared';
 
 interface SearchResult { kind: string; title: string; description: string; href: string }
 
@@ -14,18 +15,21 @@ export function GlobalShortcuts() {
   const [dialog, setDialog] = useState<'search' | 'help' | null>(null);
   const [query, setQuery] = useState('');
   const [debounced, setDebounced] = useState('');
+  const canReadStages = stageReadPermissions.some(hasPermission);
+  const canReadApplications = applicationReadPermissions.some(hasPermission);
+  const canSearch = canReadStages || canReadApplications || hasPermission('championship.read');
   const shortcuts = useMemo(() => [
-    { key: 'Ctrl+K', label: 'Поиск по доступным разделам и данным' },
+    ...(canSearch ? [{ key: 'Ctrl+K', label: 'Поиск по доступным разделам и данным' }] : []),
     { key: '?', label: 'Справка по сочетаниям клавиш' },
     { key: 'Alt+1', label: 'Дашборд', href: '/' },
-    ...(hasPermission('championship.read') ? [{ key: 'Alt+2', label: 'Чемпионаты', href: '/championships' }] : []),
-    ...(hasPermission('stage.read') ? [{ key: 'Alt+3', label: 'Этапы', href: '/stages' }] : []),
-    ...(hasPermission('application.read') ? [{ key: 'Alt+4', label: 'Заявки', href: '/applications' }] : []),
+    ...(canReadStages || hasPermission('championship.read') ? [{ key: 'Alt+2', label: 'Чемпионаты', href: '/championships' }] : []),
+    ...(canReadStages ? [{ key: 'Alt+3', label: 'Этапы', href: '/stages' }] : []),
+    ...(canReadApplications ? [{ key: 'Alt+4', label: 'Заявки', href: '/applications' }] : []),
     { key: 'Alt+5', label: 'Личный кабинет', href: '/me' },
     ...(hasPermission('dba.health.read') ? [{ key: 'Alt+6', label: 'Здоровье БД', href: '/dba' }] : []),
-    ...(hasPermission('audit.read') ? [{ key: 'Alt+7', label: 'Журнал аудита', href: '/audit' }] : []),
+    ...(['audit.read', 'dba.audit.read'].some(hasPermission) ? [{ key: 'Alt+7', label: 'Журнал аудита', href: '/audit' }] : []),
     ...(hasPermission('dba.backup.manage') ? [{ key: 'Alt+8', label: 'Резервные копии', href: '/dba/backups' }] : []),
-  ], [hasPermission]);
+  ], [hasPermission, canSearch, canReadStages, canReadApplications]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setDebounced(query.trim()), 180);
@@ -35,14 +39,14 @@ export function GlobalShortcuts() {
   const results = useQuery({
     queryKey: ['global-search', debounced],
     queryFn: () => api<{ items: SearchResult[] }>(`/search?q=${encodeURIComponent(debounced)}`),
-    enabled: dialog === 'search' && debounced.length >= 2,
+    enabled: canSearch && dialog === 'search' && debounced.length >= 2,
   });
 
   useEffect(() => {
     const handler = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       const typing = Boolean(target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)));
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+      if (canSearch && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault(); setDialog('search'); return;
       }
       if (event.key === '?' && !typing) { event.preventDefault(); setDialog('help'); return; }
@@ -52,7 +56,7 @@ export function GlobalShortcuts() {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [navigate, shortcuts]);
+  }, [navigate, shortcuts, canSearch]);
 
   if (!dialog) return null;
   return <div className="fixed inset-0 z-[80] flex items-start justify-center bg-black/60 p-4 pt-[12vh] backdrop-blur-sm" onMouseDown={(e) => { if (e.target === e.currentTarget) setDialog(null); }}>

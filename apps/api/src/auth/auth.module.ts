@@ -5,16 +5,22 @@ import { AuthService } from './auth.service';
 import { PermissionsGuard } from './permissions.guard';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { AuditModule } from '../audit/audit.module';
+import { randomBytes } from 'node:crypto';
 
 @Global()
 @Module({
   imports: [
     JwtModule.registerAsync({ useFactory: () => {
-      if (process.env.NODE_ENV === 'production' && (!process.env.JWT_SECRET || process.env.JWT_SECRET.length < 32)) {
-        throw new Error('JWT_SECRET должен содержать минимум 32 символа');
+      const configuredSecret = process.env.JWT_SECRET?.trim();
+      const validSecret = configuredSecret && configuredSecret.length >= 32 &&
+        configuredSecret !== 'change-me-in-production-use-long-random-string';
+      if (process.env.NODE_ENV === 'production' && !validSecret) {
+        throw new Error('Задайте уникальный JWT_SECRET длиной минимум 32 символа');
       }
-      return { secret: process.env.JWT_SECRET || 'dev-secret-change-in-production',
-        signOptions: { expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m' } };
+      return {
+        secret: validSecret ? configuredSecret : randomBytes(32).toString('hex'),
+        signOptions: { algorithm: 'HS256', expiresIn: process.env.JWT_ACCESS_EXPIRES || '15m' },
+      };
     } }),
     AuditModule,
   ],

@@ -6,6 +6,7 @@ import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { idValue } from '../common/input';
+import { stageReadPermissions } from '../common/business-scope';
 
 @Controller('stages')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -36,13 +37,13 @@ export class StagesController {
   }
 
   @Get()
-  @RequirePermission('stage.read')
+  @RequirePermission(...stageReadPermissions)
   findAll(@CurrentUser('sub') userId: string, @CurrentUser('roles') roles: string[]) {
     return this.service.findAll(BigInt(userId), roles);
   }
 
   @Get(':id')
-  @RequirePermission('stage.read')
+  @RequirePermission(...stageReadPermissions)
   findOne(@Param('id') id: string, @CurrentUser('sub') userId: string, @CurrentUser('roles') roles: string[]) {
     return this.service.findOne(idValue(id), BigInt(userId), roles);
   }
@@ -61,15 +62,23 @@ export class StagesController {
   }
 
   @Patch(':id/status')
-  @RequirePermission('stage.update', 'stage.close', 'stage.publish')
+  @RequirePermission('stage.update', 'stage.close', 'result.publish')
   changeStatus(@Param('id') id: string, @CurrentUser('sub') userId: string, @CurrentUser('permissions') permissions: string[], @Req() req: Request) {
     const nextStatus = req.body?.status;
-    const needed: Record<string, string> = {
-      REGISTRATION_OPEN: 'stage.update', REGISTRATION_CLOSED: 'stage.close',
-      IN_PROGRESS: 'stage.update', COMPLETED: 'stage.close', PUBLISHED: 'stage.publish',
+    const needed = {
+      REGISTRATION_OPEN: 'stage.update', REGISTRATION_CLOSED: 'stage.update',
+      IN_PROGRESS: 'stage.update', COMPLETED: 'stage.close', PUBLISHED: 'result.publish',
     };
-    if (typeof nextStatus !== 'string' || !needed[nextStatus]) throw new BadRequestException('Неизвестный статус этапа');
-    if (!permissions.includes(needed[nextStatus])) throw new ForbiddenException('Недостаточно прав для этого перехода');
+    if (typeof nextStatus !== 'string' || !Object.hasOwn(needed, nextStatus)) throw new BadRequestException('Неизвестный статус этапа');
+    if (!permissions.includes(needed[nextStatus as keyof typeof needed])) throw new ForbiddenException('Недостаточно прав для этого перехода');
     return this.service.changeStatus(idValue(id), nextStatus, BigInt(userId));
+  }
+
+  @Patch(':id/schedule')
+  @RequirePermission('stage.publish')
+  publishSchedule(@Param('id') id: string, @CurrentUser('sub') userId: string, @Req() req: Request) {
+    const published = req.body?.published;
+    if (typeof published !== 'boolean') throw new BadRequestException('Выберите действие с расписанием');
+    return this.service.publishSchedule(idValue(id), published, BigInt(userId));
   }
 }

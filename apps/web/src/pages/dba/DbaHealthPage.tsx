@@ -11,27 +11,25 @@ export function DbaHealthPage() {
     queryKey: ['dba-health'],
     queryFn: () => api<{
       status: string;
+      databaseRole: string;
+      metrics: Record<string, { value: number; unit: string }>;
       tableCounts: Record<string, number>;
       thresholds: Record<string, { value: number; threshold: number; ok: boolean }>;
+      replication: { mode: 'standalone' | 'standby' | 'primary'; connectedReplicas: number };
     }>('/dba/health'),
-  });
-
-  const { data: dash } = useQuery({
-    queryKey: ['dashboard-stats'],
-    queryFn: () => api<{ dba?: { metrics: Record<string, { value: number }[]> } }>('/dashboard/stats'),
   });
 
   if (isLoading) return <QueryLoader />;
   if (isError || !data) return <QueryError />;
 
   const tableData = Object.entries(data.tableCounts).map(([name, value]) => ({ name, value }));
-  const connData = (dash?.dba?.metrics.active_connections ?? []).map((m, i) => ({ name: `T${i + 1}`, value: m.value }));
+  const replicationMode = { standalone: 'Отдельный сервер', standby: 'Сервер реплики', primary: 'Основной сервер' };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Здоровье БД"
-        subtitle="Мониторинг PostgreSQL — только метаданные"
+        subtitle={`Подключение PostgreSQL под ролью ${data.databaseRole}`}
         action={(
           <a
             href="http://localhost:8080"
@@ -49,26 +47,22 @@ export function DbaHealthPage() {
           <StatusLight
             key={key}
             ok={t.ok}
-            label={key === 'cacheHitRatio' ? 'Cache Hit Ratio' : key === 'activeConnections' ? 'Соединения' : 'Лаг репликации'}
-            value={key === 'replicationLag' ? `${t.value} ms` : key === 'cacheHitRatio' ? `${t.value}%` : t.value}
+            label={key === 'cacheHitRatio' ? 'Попадания в кэш' : 'Соединения'}
+            value={key === 'cacheHitRatio' ? `${t.value}%` : t.value}
           />
         ))}
+        <StatusLight ok={data.status === 'healthy'} label="Объём базы" value={`${data.metrics.db_size_mb.value.toFixed(1)} МБ`} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <ChartCard title="Строки в таблицах">
+        <ChartCard title="Оценка числа строк по статистике PostgreSQL">
           <BarChartWidget data={tableData} />
         </ChartCard>
-        {connData.length > 0 && (
-          <ChartCard title="Активные соединения">
-            <BarChartWidget data={connData} color="#818CF8" />
-          </ChartCard>
-        )}
+        <ChartCard title="Репликация">
+          <p className="text-sm">{replicationMode[data.replication.mode]}</p>
+          <p className="mt-2 text-sm text-muted">Подключённых реплик: {data.replication.connectedReplicas}</p>
+        </ChartCard>
       </div>
-
-      <p className="text-xs text-muted">
-        АБД видит только количество строк, не их содержимое.
-      </p>
     </div>
   );
 }

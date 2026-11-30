@@ -19,9 +19,14 @@ export function TeamsPage() {
   if (query.isError) return <QueryError message="Не удалось загрузить команды. Проверьте подключение к API." />;
 
   const totalDrivers = query.data?.reduce((total, team) => total + team.members.length, 0) ?? 0;
+  const teamCountByDriver = new Map<string, number>();
+  query.data?.forEach((team) => team.members.forEach((member) => {
+    teamCountByDriver.set(member.id, (teamCountByDriver.get(member.id) ?? 0) + 1);
+  }));
+  const multiTeamDrivers = [...teamCountByDriver.values()].filter((count) => count > 1).length;
   return (
     <div className="space-y-6">
-      <PageHeader title="Команды и тренеры" subtitle={`${query.data?.length ?? 0} команд · ${totalDrivers} активных связей с пилотами`} />
+      <PageHeader title="Команды и тренеры" subtitle={`${query.data?.length ?? 0} команд · ${totalDrivers} связей M:N · ${multiTeamDrivers} пилотов состоят в нескольких командах`} />
       <div className="grid gap-3 md:grid-cols-3">
         <div className="glass rounded-2xl border border-[var(--border)] p-4">
           <div className="flex items-center gap-2 text-brand"><UserRound size={18} /><b>1 : 1</b></div>
@@ -29,11 +34,11 @@ export function TeamsPage() {
         </div>
         <div className="glass rounded-2xl border border-[var(--border)] p-4">
           <div className="flex items-center gap-2 text-brand"><Network size={18} /><b>M : M</b></div>
-          <p className="mt-2 text-sm">Команды и пилоты связаны через таблицу-связку <code>team_members</code>.</p>
+          <p className="mt-2 text-sm">Одна команда включает несколько пилотов, а один пилот может состоять в нескольких командах. Каждая пара хранится отдельной строкой в <code>team_members</code>.</p>
         </div>
         <div className="glass rounded-2xl border border-[var(--border)] p-4">
           <div className="flex items-center gap-2 text-brand"><Users size={18} /><b>1 : M</b></div>
-          <p className="mt-2 text-sm"><code>teams → team_members</code> и <code>drivers → team_members</code> закреплены внешними ключами.</p>
+          <p className="mt-2 text-sm">В реализации M:N раскрыта двумя связями 1:M: <code>teams → team_members</code> и <code>drivers → team_members</code>.</p>
         </div>
       </div>
       <div className="grid gap-4 xl:grid-cols-2">

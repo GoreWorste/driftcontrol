@@ -1,18 +1,10 @@
 const { spawnSync } = require('node:child_process');
 const { resolve } = require('node:path');
 const { freePort } = require('./kill-port.js');
+const { readConfig, requireDatabaseUrl, root } = require('./db-config.cjs');
+const { provision, grantRuntime } = require('./db-rbac.cjs');
 
-const root = resolve(__dirname, '..');
 const dbCwd = resolve(__dirname, '../packages/db');
-const envFile = process.env.DRIFT_ENV_FILE || '.env';
-const envPath = resolve(root, envFile);
-require(resolve(root, 'apps/api/node_modules/dotenv')).config({ path: envPath });
-if (process.env.DATABASE_URL) {
-  require('node:fs').writeFileSync(
-    resolve(dbCwd, '.env'),
-    `DATABASE_URL="${process.env.DATABASE_URL}"\n`,
-  );
-}
 
 const command = process.argv[2];
 const commands = {
@@ -29,9 +21,14 @@ const executable =
     : resolve(__dirname, '../packages/db/node_modules/tsx/dist/cli.mjs');
 
 function runOnce() {
+  const { env } = readConfig();
+  // Prisma CLI expects DATABASE_URL. Only the isolated deploy command receives it.
+  const connection = command === 'generate' ? {} : {
+    DATABASE_URL: requireDatabaseUrl(env, 'MIGRATION_DATABASE_URL').toString(),
+  };
   return spawnSync(process.execPath, [executable, ...args], {
     cwd: dbCwd,
-    env: { ...process.env, DATABASE_URL: process.env.DATABASE_URL },
+    env: { ...process.env, ...connection },
     stdio: 'inherit',
     windowsHide: true,
   });
@@ -58,9 +55,13 @@ if (command === 'generate') {
   process.exit(last.status ?? 1);
 }
 
-if (command === 'migrate' || command === 'seed') {
-  stopDevServers();
+try {
+  if (command === 'migrate') provision();
+  const result = runOnce();
+  if (result.error) throw result.error;
+  if (result.status !== 0) process.exit(result.status ?? 1);
+  if (command === 'migrate') grantRuntime();
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
 }
-
-const result = runOnce();
-process.exit(result.status ?? 1);

@@ -18,7 +18,7 @@ export const meTabs: MeTab[] = [
   { to: '/me/work', label: 'Работа', roles: ['ORGANIZER', 'CHIEF_ORGANIZER'] },
   { to: '/me/judging', label: 'Судейство', roles: ['JUDGE'] },
   { to: '/me/reports', label: 'Отчёты', roles: ['CHIEF_ORGANIZER'], permissions: ['report.read'] },
-  { to: '/me/admin', label: 'Роли и полномочия', roles: ['CHIEF_ORGANIZER'], permissions: ['dictionary.manage'] },
+  { to: '/me/admin', label: 'Роли и полномочия', permissions: ['access_matrix.read'] },
 ];
 
 export function filterMeTabs(

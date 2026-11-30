@@ -286,6 +286,20 @@ body {
   to { transform: rotate(360deg); }
 }
 
+/* ── Tables: on narrow screens a table scrolls inside its card instead of being clipped ── */
+main div:has(> table) {
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch;
+}
+
+main table {
+  min-width: 36rem;
+}
+
+main table th {
+  white-space: nowrap;
+}
+
 /* ── Table hover ── */
 .table-row-hover {
   @apply transition-colors duration-200;
@@ -311,3 +325,7 @@ body {
   border-radius: 1px;
   animation: scaleIn 0.3s ease-out;
 }
+
+input[type='number'] { -moz-appearance: textfield; appearance: textfield; }
+input[type='number']::-webkit-outer-spin-button,
+input[type='number']::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }

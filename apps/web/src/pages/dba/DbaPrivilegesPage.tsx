@@ -2,23 +2,26 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import { api } from '../../shared/api/client';
 import { Card } from '../../shared/ui/Card';
+import { QueryError, QueryLoader } from '../../shared/ui/QueryState';
 
 export function DbaPrivilegesPage() {
-  const { data, isLoading } = useQuery({
+  const { data, isLoading, isError } = useQuery({
     queryKey: ['dba-privileges'],
     queryFn: () => api<{
+      databaseRole: string;
       roles: { name: string; type: string; description: string }[];
       securityChecks: { name: string; passed: boolean }[];
     }>('/dba/privileges'),
   });
 
-  if (isLoading) return <div>Загрузка...</div>;
+  if (isLoading) return <QueryLoader />;
+  if (isError || !data) return <QueryError />;
 
   return (
     <div className="space-y-6">
       <div>
         <h2 className="font-display text-2xl font-bold">Роли и привилегии СУБД</h2>
-        <p className="text-muted">Разделение обязанностей: dc_dba не имеет SELECT на бизнес-таблицы</p>
+        <p className="text-muted">Подключение панели под ролью <code>{data.databaseRole}</code></p>
       </div>
 
       <Card title="Проверки безопасности">
@@ -32,7 +35,7 @@ export function DbaPrivilegesPage() {
         </div>
       </Card>
 
-      <Card title="Групповые роли PostgreSQL">
+      <Card title="Роли PostgreSQL">
         <div className="space-y-3">
           {data?.roles.map((r) => (
             <div key={r.name} className="p-4 rounded-lg bg-asphalt">

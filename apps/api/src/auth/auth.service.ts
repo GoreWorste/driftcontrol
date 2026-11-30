@@ -1,12 +1,10 @@
 import { Injectable, UnauthorizedException, ForbiddenException, ConflictException } from '@nestjs/common';
-import { APP_ROLES } from '@driftcontrol/shared';
+import { APP_ROLES, ROLE_PERMISSIONS, authenticatedRole } from '@driftcontrol/shared';
 import { JwtService } from '@nestjs/jwt';
 import * as argon2 from 'argon2';
 import * as crypto from 'crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { AuditService } from '../audit/audit.service';
-import { ROLE_PERMISSIONS } from '@driftcontrol/shared';
-import type { AppRole } from '@driftcontrol/shared';
 
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCK_DURATION_MS = 15 * 60 * 1000;
@@ -54,23 +52,15 @@ export class AuthService {
       throw new UnauthorizedException({ code: 'UNAUTHENTICATED', message: 'Неверный логин или пароль' });
     }
 
+    const role = authenticatedRole(user.roles.map((link) => link.role.code));
+    if (!role) throw new ForbiddenException({ code: 'RBAC_ROLE', message: 'Для входа требуется одна активная роль приложения' });
     await this.prisma.user.update({
       where: { id: user.id },
       data: { failedAttempts: 0, lockedUntil: null, lastLoginAt: new Date() },
     });
 
-    const roles = user.roles.map((r) => r.role.code as AppRole);
-    const permissions = new Set<string>();
-    roles.forEach((role) => {
-      const perms = ROLE_PERMISSIONS[role];
-      if (perms) perms.forEach((p) => permissions.add(p));
-    });
-
     const accessToken = this.jwt.sign({
       sub: user.id.toString(),
-      login: user.login,
-      roles,
-      permissions: Array.from(permissions),
     });
 
     const refreshToken = crypto.randomBytes(32).toString('hex');
@@ -104,8 +94,9 @@ export class AuthService {
         login: user.login,
         email: user.email,
         fullName: user.fullName,
-        roles,
-        permissions: Array.from(permissions),
+      phone: user.phone,
+        roles: [role],
+        permissions: ROLE_PERMISSIONS[role],
         settings: user.settings
           ? {
               theme: user.settings.theme,
@@ -120,7 +111,7 @@ export class AuthService {
   }
 
   async register(
-    data: { login: string; email: string; password: string; fullName: string; phone?: string },
+    data: { login: string; email: string; password: string; fullName: string; phone?: string; accountType?: 'DRIVER' | 'SPECTATOR' },
     ip?: string,
     userAgent?: string,
   ) {
@@ -135,8 +126,9 @@ export class AuthService {
     }
 
     const passwordHash = await argon2.hash(data.password, { type: argon2.argon2id });
-    const driverRole = await this.prisma.role.findUnique({ where: { code: APP_ROLES.DRIVER } });
-    if (!driverRole) throw new ConflictException({ code: 'CONFIG_ERROR', message: 'Роль пилота не настроена' });
+    const spectator = data.accountType === 'SPECTATOR';
+    const role = await this.prisma.role.findUnique({ where: { code: spectator ? APP_ROLES.GUEST : APP_ROLES.DRIVER } });
+    if (!role) throw new ConflictException({ code: 'CONFIG_ERROR', message: 'Роль для регистрации не настроена' });
 
     const nameParts = data.fullName.trim().split(/\s+/);
     const lastName = nameParts[0];
@@ -150,14 +142,8 @@ export class AuthService {
         phone: data.phone,
         passwordHash,
         settings: { create: { theme: 'dark', locale: 'ru' } },
-        roles: { create: { roleId: driverRole.id } },
-        driver: {
-          create: {
-            firstName,
-            lastName,
-            isProfileComplete: false,
-          },
-        },
+        roles: { create: { roleId: role.id } },
+        ...(spectator ? {} : { driver: { create: { firstName, lastName, isProfileComplete: false } } }),
       },
     });
 
@@ -166,7 +152,7 @@ export class AuthService {
       action: 'auth.register',
       objectType: 'user',
       objectId: user.id,
-      after: { login: user.login },
+      after: { login: user.login, role: role.code },
       ip,
       userAgent,
     });
@@ -182,22 +168,17 @@ export class AuthService {
         settings: true,
       },
     });
-    if (!user) throw new UnauthorizedException();
-
-    const roles = user.roles.map((r) => r.role.code as AppRole);
-    const permissions = new Set<string>();
-    roles.forEach((role) => {
-      const perms = ROLE_PERMISSIONS[role];
-      if (perms) perms.forEach((p) => permissions.add(p));
-    });
+    const role = user && authenticatedRole(user.roles.map((link) => link.role.code));
+    if (!user || !user.isActive || user.archivedAt || !role) throw new UnauthorizedException();
 
     return {
       id: user.id.toString(),
       login: user.login,
       email: user.email,
       fullName: user.fullName,
-      roles,
-      permissions: Array.from(permissions),
+      phone: user.phone,
+      roles: [role],
+      permissions: ROLE_PERMISSIONS[role],
       settings: user.settings
         ? {
             theme: user.settings.theme,
@@ -214,7 +195,7 @@ export class AuthService {
     if (refreshToken) {
       const hash = crypto.createHash('sha256').update(refreshToken).digest('hex');
       await this.prisma.refreshToken.updateMany({
-        where: { tokenHash: hash },
+        where: { tokenHash: hash, userId },
         data: { revokedAt: new Date() },
       });
     }

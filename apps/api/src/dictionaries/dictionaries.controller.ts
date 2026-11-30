@@ -1,9 +1,36 @@
 import { BadRequestException, Body, Controller, Get, Param, Patch, Post, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { CurrentUser } from '../auth/current-user.decorator';
 import { PermissionsGuard } from '../auth/permissions.guard';
 import { RequirePermission } from '../auth/require-permission.decorator';
 import { idValue } from '../common/input';
-import { DictionariesService } from './dictionaries.service';
+import { DictionariesService, type TrackInput } from './dictionaries.service';
+
+function trackText(value: unknown, label: string, min: number, max: number): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  if (text.length < min || text.length > max || typeof value !== 'string') {
+    throw new BadRequestException(`${label} должно содержать от ${min} до ${max} символов`);
+  }
+  return text;
+}
+
+function trackInput(body: unknown): Partial<TrackInput> {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) throw new BadRequestException('Укажите данные трассы');
+  const fields = body as Record<string, unknown>;
+  const result: Partial<TrackInput> = {};
+  if ('name' in fields) result.name = trackText(fields.name, 'Название', 2, 120);
+  if ('city' in fields) result.city = trackText(fields.city, 'Название города', 2, 120);
+  if ('address' in fields) result.address = fields.address === null ? null : trackText(fields.address, 'Поле адреса', 0, 240) || null;
+  if ('surface' in fields) result.surface = fields.surface === null ? null : trackText(fields.surface, 'Поле покрытия', 0, 80) || null;
+  if ('lengthM' in fields) {
+    const length = fields.lengthM;
+    if (length !== null && (typeof length !== 'number' || !Number.isInteger(length) || length < 1 || length > 100000)) {
+      throw new BadRequestException('Длина трассы должна быть целым числом от 1 до 100 000 метров');
+    }
+    result.lengthM = length;
+  }
+  return result;
+}
 
 @Controller('dictionaries')
 @UseGuards(JwtAuthGuard, PermissionsGuard)
@@ -44,5 +71,21 @@ export class DictionariesController {
     }
     if (!Object.keys(input).length) throw new BadRequestException('Укажите новое название или состояние класса');
     return this.dictionaries.updateCarClass(idValue(id), input);
+  }
+
+  @Post('tracks')
+  @RequirePermission('dictionary.manage')
+  createTrack(@CurrentUser('sub') sub: string, @Body() body: unknown) {
+    const { name, city, ...details } = trackInput(body);
+    if (!name || !city) throw new BadRequestException('Название трассы и город обязательны');
+    return this.dictionaries.createTrack(BigInt(sub), { name, city, ...details });
+  }
+
+  @Patch('tracks/:id')
+  @RequirePermission('dictionary.manage')
+  updateTrack(@CurrentUser('sub') sub: string, @Param('id') id: string, @Body() body: unknown) {
+    const input = trackInput(body);
+    if (!Object.keys(input).length) throw new BadRequestException('Укажите данные для изменения');
+    return this.dictionaries.updateTrack(BigInt(sub), idValue(id), input);
   }
 }

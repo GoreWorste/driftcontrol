@@ -1,26 +1,19 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { Prisma } from '@prisma/client';
+import { visibleApplications } from '../common/business-scope';
 
 @Injectable()
 export class ApplicationsService {
   constructor(private prisma: PrismaService) {}
 
-  async findAll(params: { stageId?: string; status?: string; page?: number; size?: number }, userId?: bigint, roles: string[] = []) {
+  async findAll(params: { stageId?: string; status?: string; page?: number; size?: number }, userId: bigint, roles: string[]) {
     const page = params.page || 1;
     const size = Math.min(params.size || 25, 100);
 
-    const where: Record<string, unknown> = { archivedAt: null };
-    const isStaff = roles.some((role) => ['CHIEF_ORGANIZER', 'ORGANIZER'].includes(role));
-    const isJudge = !isStaff && roles.includes('JUDGE');
-    if (isJudge) {
-      if (params.status && params.status.toUpperCase() !== 'APPROVED') {
-        throw new ForbiddenException('Судье доступны только допущенные заявки назначенных этапов');
-      }
-      where.stage = { judgeAssignments: { some: { judgeUserId: userId } } };
-      where.status = { code: 'APPROVED' };
-    } else if (!isStaff) {
-      where.driver = { userId };
+    const where = visibleApplications(userId, roles);
+    if (roles.includes('JUDGE') && params.status && params.status !== 'APPROVED') {
+      throw new ForbiddenException('Судье доступны только допущенные заявки назначенных этапов');
     }
     if (params.stageId) where.stageId = BigInt(params.stageId);
     if (params.status) {
@@ -74,10 +67,14 @@ export class ApplicationsService {
   }
 
   private async ownEditable(tx: Prisma.TransactionClient, id: bigint, userId: bigint) {
-    await tx.$queryRaw`SELECT id FROM applications WHERE id = ${id} FOR UPDATE`;
-    const item = await tx.application.findFirst({ where: { id, archivedAt: null }, include: { driver: true, status: true } });
+    await tx.$queryRaw`
+      SELECT a.id FROM applications a JOIN drivers d ON d.id = a.driver_id
+      WHERE a.id = ${id} AND a.archived_at IS NULL AND d.user_id = ${userId} AND d.archived_at IS NULL FOR UPDATE OF a`;
+    const item = await tx.application.findFirst({
+      where: { id, ...visibleApplications(userId, ['DRIVER']) }, include: { status: true },
+    });
     if (!item) throw new NotFoundException('Заявка не найдена');
-    if (item.driver.userId !== userId || !['DRAFT', 'SUBMITTED', 'NEEDS_CORRECTION'].includes(item.status.code)) throw new ForbiddenException('Заявка недоступна для изменения');
+    if (!['DRAFT', 'SUBMITTED', 'NEEDS_CORRECTION'].includes(item.status.code)) throw new ForbiddenException('Заявка недоступна для изменения');
     return item;
   }
 

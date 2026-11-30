@@ -12,6 +12,7 @@ interface Stage {
   name: string;
   status: string;
   eventDate: string;
+  schedulePublishedAt: string | null;
   participantsLimit: number;
   applicationsCount: number;
   championship: { name: string };
@@ -36,7 +37,8 @@ export function StagesPage() {
   const canCreate = hasPermission('stage.create');
   const canUpdate = hasPermission('stage.update');
   const canClose = hasPermission('stage.close');
-  const canPublish = hasPermission('stage.publish');
+  const canPublishSchedule = hasPermission('stage.publish');
+  const canPublishResults = hasPermission('result.publish');
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(() => {
     const now = new Date();
@@ -58,15 +60,22 @@ export function StagesPage() {
   });
   const changeStatus = useMutation({
     mutationFn: ({ id, status }: { id: string; status: string }) => api(`/stages/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['stages'] }); await queryClient.invalidateQueries({ queryKey: ['stage'] }); await queryClient.invalidateQueries({ queryKey: ['championships'] }); },
+    onSuccess: async () => { await queryClient.invalidateQueries({ queryKey: ['stages'] }); await queryClient.invalidateQueries({ queryKey: ['stage'] }); await queryClient.invalidateQueries({ queryKey: ['championships'] }); await queryClient.invalidateQueries({ queryKey: ['public-results'] }); },
+  });
+  const publishSchedule = useMutation({
+    mutationFn: ({ id, published }: { id: string; published: boolean }) => api(`/stages/${id}/schedule`, { method: 'PATCH', body: JSON.stringify({ published }) }),
+    onSuccess: async () => {
+      await Promise.all([['stages'], ['stage'], ['public-results']].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey })));
+    },
   });
 
   const nextStatus: Record<string, { status: string; label: string; permission: boolean }> = {
     DRAFT: { status: 'REGISTRATION_OPEN', label: 'Открыть регистрацию', permission: canUpdate },
-    REGISTRATION_OPEN: { status: 'REGISTRATION_CLOSED', label: 'Закрыть регистрацию', permission: canClose },
+    REGISTRATION_OPEN: { status: 'REGISTRATION_CLOSED', label: 'Закрыть регистрацию', permission: canUpdate },
     REGISTRATION_CLOSED: { status: 'IN_PROGRESS', label: 'Начать соревнование', permission: canUpdate },
     IN_PROGRESS: { status: 'COMPLETED', label: 'Завершить и рассчитать результаты', permission: canClose },
-    COMPLETED: { status: 'PUBLISHED', label: 'Опубликовать результаты', permission: canPublish },
+    COMPLETED: { status: 'PUBLISHED', label: 'Опубликовать результаты', permission: canPublishResults },
   };
 
   const inputClass = 'w-full rounded-lg border border-[var(--border)] bg-asphalt px-3 py-2 text-sm';
@@ -94,6 +103,7 @@ export function StagesPage() {
         </form>
       )}
       {changeStatus.error && <div role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{changeStatus.error.message}</div>}
+      {publishSchedule.error && <div role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-sm text-danger">{publishSchedule.error.message}</div>}
 
       <div className="glass rounded-2xl overflow-hidden animate-fade-in-up">
         <table className="w-full text-sm">
@@ -113,12 +123,20 @@ export function StagesPage() {
                 <td className="p-4">
                   <Link to={`/stages/${s.id}`} className="font-medium hover:text-brand transition-colors duration-300">{s.name}</Link>
                   <div className="text-xs text-muted mt-0.5">{s.championship.name}</div>
+                  {(s.schedulePublishedAt || s.status === 'PUBLISHED') && <div className="text-xs text-muted mt-0.5">Расписание опубликовано</div>}
                 </td>
                 <td className="p-4 hidden md:table-cell text-muted">{s.track.name}, {s.track.city}</td>
                 <td className="p-4 tabular-nums">{new Date(s.eventDate).toLocaleDateString('ru-RU')}</td>
                 <td className="p-4"><Badge status={s.status}>{s.status}</Badge></td>
                 <td className="p-4 text-right tabular-nums font-medium">{s.applicationsCount}/{s.participantsLimit}</td>
-                <td className="p-4 text-right">{nextStatus[s.status]?.permission && <button className="text-xs rounded-lg border border-brand/30 px-3 py-2 hover:bg-brand/10 disabled:opacity-50" disabled={changeStatus.isPending} onClick={() => changeStatus.mutate({ id: s.id, status: nextStatus[s.status].status })}>{nextStatus[s.status].label}</button>}</td>
+                <td className="p-4">
+                  <div className="flex flex-wrap justify-end gap-2">
+                    {canPublishSchedule && s.status !== 'PUBLISHED' &&
+                      <button className="text-xs rounded-lg border border-[var(--border)] px-3 py-2 hover:bg-brand/10 disabled:opacity-50" disabled={publishSchedule.isPending} onClick={() => publishSchedule.mutate({ id: s.id, published: !s.schedulePublishedAt })}>{s.schedulePublishedAt ? 'Снять расписание' : 'Опубликовать расписание'}</button>}
+                    {nextStatus[s.status]?.permission &&
+                      <button className="text-xs rounded-lg border border-brand/30 px-3 py-2 hover:bg-brand/10 disabled:opacity-50" disabled={changeStatus.isPending} onClick={() => changeStatus.mutate({ id: s.id, status: nextStatus[s.status].status })}>{nextStatus[s.status].label}</button>}
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>

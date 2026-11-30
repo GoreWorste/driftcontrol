@@ -2,6 +2,8 @@ import { Controller, Post, Get, Req, Res, UseGuards, BadRequestException } from 
 import { Request, Response } from 'express';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
+import { PermissionsGuard } from './permissions.guard';
+import { RequirePermission } from './require-permission.decorator';
 import { CurrentUser } from './current-user.decorator';
 import { loginSchema, registerSchema } from '@driftcontrol/shared';
 
@@ -16,7 +18,7 @@ export class AuthController {
   ) {
     const parsed = registerSchema.safeParse(req.body);
     if (!parsed.success) throw new BadRequestException({ code: 'VALIDATION_ERROR', message: parsed.error.issues[0].message });
-    const { login, email, password, fullName, phone } = parsed.data;
+    const { login, email, password, fullName, phone, accountType } = parsed.data;
     if (!login || !email || !password || !fullName) {
       throw new BadRequestException({ code: 'VALIDATION_ERROR', message: 'Заполните все обязательные поля' });
     }
@@ -25,7 +27,7 @@ export class AuthController {
     }
 
     const result = await this.auth.register(
-      { login, email, password, fullName, phone },
+      { login, email, password, fullName, phone, accountType },
       req.ip,
       req.headers['user-agent'],
     );
@@ -69,13 +71,15 @@ export class AuthController {
   }
 
   @Get('me')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission('account.read_own')
   async me(@CurrentUser('sub') userId: string) {
     return this.auth.me(BigInt(userId));
   }
 
   @Post('logout')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, PermissionsGuard)
+  @RequirePermission('account.read_own')
   async logout(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,

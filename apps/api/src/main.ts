@@ -1,5 +1,4 @@
 import 'reflect-metadata';
-import { config } from 'dotenv';
 import { resolve } from 'path';
 import { NestFactory } from '@nestjs/core';
 import cookieParser from 'cookie-parser';
@@ -7,7 +6,7 @@ import { AppModule } from './app.module';
 import { DatabaseFilter } from './common/database.filter';
 import { NestExpressApplication } from '@nestjs/platform-express';
 
-config({ path: resolve(__dirname, '../../../.env') });
+require(resolve(__dirname, '../../../scripts/db-config.cjs')).loadServiceEnv('api');
 
 // Prisma BigInt → JSON
 (BigInt.prototype as unknown as { toJSON: () => string }).toJSON = function () {

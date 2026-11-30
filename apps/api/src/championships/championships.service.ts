@@ -1,28 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { isOrganizer, visibleStages } from '../common/business-scope';
 
 @Injectable()
 export class ChampionshipsService {
   constructor(private prisma: PrismaService) {}
 
   async findAll(userId: bigint, roles: string[]) {
-    const isStaff = roles.some((role) => ['CHIEF_ORGANIZER', 'ORGANIZER'].includes(role));
-    const isJudge = !isStaff && roles.includes('JUDGE');
-    const isDriver = !isStaff && !isJudge && roles.includes('DRIVER');
-    const stageScope: Prisma.StageWhereInput = isJudge
-      ? { judgeAssignments: { some: { judgeUserId: userId } } }
-      : isDriver
-        ? { status: { in: ['REGISTRATION_OPEN', 'COMPLETED', 'PUBLISHED'] } }
-        : {};
+    const stageScope = visibleStages(userId, roles);
     const items = await this.prisma.championship.findMany({
       where: {
         archivedAt: null,
-        ...(!isStaff ? { stages: { some: { archivedAt: null, ...stageScope } } } : {}),
+        ...(!isOrganizer(roles) ? { stages: { some: stageScope } } : {}),
       },
       include: {
         season: true,
-        stages: { where: { archivedAt: null, ...stageScope }, orderBy: { stageNo: 'asc' } },
+        stages: { where: stageScope, orderBy: { stageNo: 'asc' } },
       },
       orderBy: { createdAt: 'desc' },
     });

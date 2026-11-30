@@ -16,6 +16,7 @@ import { SearchModule } from './search/search.module';
 import { PublicModule } from './public/public.module';
 import { TeamsModule } from './teams/teams.module';
 import { DictionariesModule } from './dictionaries/dictionaries.module';
+import { TicketsModule } from './tickets/tickets.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { DictionariesModule } from './dictionaries/dictionaries.module';
     PublicModule,
     TeamsModule,
     DictionariesModule,
+    TicketsModule,
   ],
   controllers: [HealthController],
 })

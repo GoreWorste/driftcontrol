@@ -1,0 +1,17 @@
+{
+  "date": "2026-11-30",
+  "backup": {
+    "file": "backups/driftcontrol_1796043443643_e3e5e2ce-033b-465f-bf6c-bf7fd4efac01.dump",
+    "format": "pg_dump custom (-Fc), login dc_backup_login",
+    "sizeBytes": 205007,
+    "sha256": "c25a3b57b0f2f29e90b2940075c14f06769bff4dbe4e20ae858b302809f512fc"
+  },
+  "restoreTest": {
+    "command": "node scripts/db-admin.cjs restore-test <dump>",
+    "login": "dc_restore_login (CREATEDB, без членства в рабочих ролях)",
+    "database": "dc_restore_52602cedcf454bb49738fd8d4f076d81",
+    "users": 150,
+    "applications": 722,
+    "status": "PASS"
+  }
+}

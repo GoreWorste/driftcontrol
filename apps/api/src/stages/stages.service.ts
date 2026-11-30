@@ -1,6 +1,7 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import { visibleApplications, visibleStages } from '../common/business-scope';
 
 @Injectable()
 export class StagesService {
@@ -114,6 +115,33 @@ export class StagesService {
     }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   }
 
+  async publishSchedule(id: bigint, published: boolean, actorId: bigint) {
+    return this.prisma.$transaction(async (tx) => {
+      const stage = await tx.stage.findFirst({
+        where: { id, archivedAt: null, championship: { archivedAt: null } },
+        select: { status: true, schedulePublishedAt: true },
+      });
+      if (!stage) throw new NotFoundException('Этап не найден');
+      if (!published && stage.status === 'PUBLISHED') {
+        throw new ConflictException('Календарь завершённого публичного этапа входит в итоговый протокол');
+      }
+      if (published === (stage.schedulePublishedAt !== null)) {
+        return { id: id.toString(), schedulePublishedAt: stage.schedulePublishedAt };
+      }
+      const schedulePublishedAt = published ? new Date() : null;
+      await tx.stage.update({ where: { id }, data: { schedulePublishedAt } });
+      await tx.auditLog.create({
+        data: {
+          actorId, action: published ? 'stage.schedule.publish' : 'stage.schedule.withdraw',
+          objectType: 'stage', objectId: id,
+          before: { schedulePublishedAt: stage.schedulePublishedAt?.toISOString() ?? null },
+          after: { schedulePublishedAt: schedulePublishedAt?.toISOString() ?? null },
+        },
+      });
+      return { id: id.toString(), schedulePublishedAt };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
+  }
+
   private async rebuildStandings(tx: Prisma.TransactionClient, championshipId: bigint) {
     const totals = await tx.$queryRaw<{ driver_id: bigint; total_points: Prisma.Decimal; stages_counted: number }[]>`
       SELECT a.driver_id, SUM(sr.points_awarded)::numeric(8,2) AS total_points,
@@ -131,30 +159,13 @@ export class StagesService {
     }
   }
 
-  private readScope(userId: bigint, roles: string[]): Prisma.StageWhereInput {
-    if (roles.some((role) => ['CHIEF_ORGANIZER', 'ORGANIZER'].includes(role))) return {};
-    if (roles.includes('JUDGE')) return { judgeAssignments: { some: { judgeUserId: userId } } };
-    if (roles.includes('DRIVER')) return { status: { in: ['REGISTRATION_OPEN', 'COMPLETED', 'PUBLISHED'] } };
-    return { id: -1n };
-  }
-
   async findAll(userId: bigint, roles: string[]) {
-    const isStaff = roles.some((role) => ['CHIEF_ORGANIZER', 'ORGANIZER'].includes(role));
-    const isJudge = !isStaff && roles.includes('JUDGE');
-    const isDriver = !isStaff && !isJudge && roles.includes('DRIVER');
     const stages = await this.prisma.stage.findMany({
-      where: { archivedAt: null, ...this.readScope(userId, roles) },
+      where: visibleStages(userId, roles),
       include: {
         championship: true,
         track: true,
-        applications: {
-          where: {
-            archivedAt: null,
-            ...(isJudge ? { status: { code: 'APPROVED' } } : {}),
-            ...(isDriver ? { driver: { userId } } : {}),
-          },
-          select: { id: true, statusId: true },
-        },
+        _count: { select: { applications: { where: visibleApplications(userId, roles) } } },
       },
       orderBy: [{ eventDate: 'desc' }],
     });
@@ -165,28 +176,29 @@ export class StagesService {
       name: s.name,
       status: s.status,
       eventDate: s.eventDate,
+      schedulePublishedAt: s.schedulePublishedAt,
       participantsLimit: s.participantsLimit,
-      applicationsCount: s.applications.length,
+      applicationsCount: s._count.applications,
       championship: { id: s.championship.id.toString(), name: s.championship.name },
       track: { id: s.track.id.toString(), name: s.track.name, city: s.track.city },
     }));
   }
 
   async findOne(id: bigint, userId: bigint, roles: string[]) {
-    const isStaff = roles.some((role) => ['CHIEF_ORGANIZER', 'ORGANIZER'].includes(role));
-    const isJudge = !isStaff && roles.includes('JUDGE');
-    const isDriver = !isStaff && !isJudge && roles.includes('DRIVER');
+    const resultScope: Prisma.StageResultWhereInput = roles.includes('CHIEF_ORGANIZER')
+      ? { application: { archivedAt: null } }
+      : roles.includes('DRIVER')
+        ? { application: visibleApplications(userId, roles) }
+        : roles.includes('ORGANIZER')
+          ? { isFinal: true, stage: { status: { in: ['COMPLETED', 'PUBLISHED'] } } }
+          : { id: -1n };
     const stage = await this.prisma.stage.findFirst({
-      where: { id, archivedAt: null, ...this.readScope(userId, roles) },
+      where: { AND: [{ id }, visibleStages(userId, roles)] },
       include: {
         championship: true,
         track: true,
         applications: {
-          where: {
-            archivedAt: null,
-            ...(isJudge ? { status: { code: 'APPROVED' } } : {}),
-            ...(isDriver ? { driver: { userId } } : {}),
-          },
+          where: visibleApplications(userId, roles),
           include: {
             driver: true,
             car: true,
@@ -194,14 +206,14 @@ export class StagesService {
           },
         },
         stageResults: {
-          where: isDriver ? { application: { driver: { userId } } } : undefined,
+          where: resultScope,
           include: { application: { include: { driver: true } } },
           orderBy: { finalPlace: 'asc' },
         },
       },
     });
 
-    if (!stage) return null;
+    if (!stage) throw new NotFoundException('Этап не найден');
 
     const statusCounts = stage.applications.reduce((acc, app) => {
       const code = app.status.code;
@@ -214,11 +226,12 @@ export class StagesService {
       name: stage.name,
       status: stage.status,
       eventDate: stage.eventDate,
+      schedulePublishedAt: stage.schedulePublishedAt,
       registrationOpensAt: stage.registrationOpensAt,
       registrationClosesAt: stage.registrationClosesAt,
       participantsLimit: stage.participantsLimit,
       championship: stage.championship.name,
-      track: stage.track,
+      track: { id: stage.track.id.toString(), name: stage.track.name, city: stage.track.city },
       funnel: statusCounts,
       applications: stage.applications.map((a) => ({
         id: a.id.toString(),
@@ -230,6 +243,7 @@ export class StagesService {
         submittedAt: a.submittedAt,
       })),
       results: stage.stageResults.map((r) => ({
+        applicationId: r.applicationId.toString(),
         place: r.finalPlace,
         driver: `${r.application.driver.firstName} ${r.application.driver.lastName}`,
         qualificationTotal: Number(r.qualificationTotal),
